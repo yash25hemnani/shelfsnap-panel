@@ -41,7 +41,7 @@
 
         <section class="card" role="tabpanel" id="panel-libraries" aria-labelledby="tab-libraries" hidden>
           <div class="toolbar">
-            <span class="count-note">Newest first. Open one to see its members and books.</span>
+            <span class="count-note">Newest first. Open one for its books, genres, members and loans.</span>
             <div class="chips" role="group" aria-label="Filter by access" data-filters>
               <button class="chip" type="button" data-filter="" aria-pressed="true">All</button>
               <button class="chip" type="button" data-filter="public" aria-pressed="false">Public</button>
@@ -108,8 +108,8 @@
     import { api } from "/admin/js/api.js";
     import { formatDate, formatNumber, formatRelative } from "/admin/js/format.js";
     import {
-      accessBadge, catalogUrl, chipFilter, confirmDialog, coverHtml, emptyHtml, icon,
-      loadErrorHtml, loadingHtml, openDrawer, pagedList, personHtml, runAction, statusBadge, toast,
+      accessBadge, chipFilter, confirmDialog, coverHtml, emptyHtml, icon, pagedList, runAction,
+      statusBadge,
     } from "/admin/js/ui.js";
 
     const REASONS = {
@@ -118,12 +118,6 @@
       impersonation: "Pretending to be someone else",
       other: "Something else",
     };
-    const ROLES = {
-      owner: '<span class="badge badge-secondary">Owner</span>',
-      editor: '<span class="badge badge-accent">Editor</span>',
-      member: '<span class="badge badge-info">Member</span>',
-    };
-
     const LOCK_BADGE = `<span class="badge badge-error">${icon("lock")}Locked</span>`;
 
     await startAdminPage({ active: "content", crumbs: ["Governance", "Content & Libraries"] });
@@ -132,7 +126,7 @@
       ? `<a href="/admin/users.html#user=${encodeURIComponent(uid)}">${escapeHtml(label)}</a>`
       : escapeHtml(label);
 
-    const plural = (n, one, many) => `${formatNumber(n)} ${n === 1 ? one : many}`;
+    const libraryUrl = (id) => `/admin/library.html?id=${encodeURIComponent(id)}`;
 
     // ---------- Panels ----------
 
@@ -186,8 +180,8 @@
               <th scope="col" class="num hide-narrow">Created</th>
             </tr></thead>
             <tbody>${libraries.map((l) => `
-              <tr data-open="${escapeHtml(l.id)}" tabindex="0">
-                <td><div class="person-text"><strong>${escapeHtml(l.name)}</strong>
+              <tr data-open="${escapeHtml(l.id)}">
+                <td><div class="person-text"><a class="row-link" href="${libraryUrl(l.id)}"><strong>${escapeHtml(l.name)}</strong></a>
                   ${l.handle ? `<span class="muted">/lib/${escapeHtml(l.handle)}</span>` : ""}</div></td>
                 <td class="nowrap">${accessBadge(l.access)} ${l.adminLocked ? LOCK_BADGE : ""}</td>
                 <td class="hide-narrow">${l.ownerUsername ? `@${escapeHtml(l.ownerUsername)}` : '<span class="muted">No profile</span>'}</td>
@@ -199,110 +193,6 @@
           </table></div>`;
       },
     });
-
-    function bookHtml(b) {
-      const out = b.lentCount ? `, ${formatNumber(b.lentCount)} out` : "";
-      return `
-        <li data-book="${escapeHtml(b.id)}">
-          <span class="list-main book-cell">
-            ${coverHtml(b.coverUrl, b.title)}
-            <span class="person-text">
-              <strong>${escapeHtml(b.title)}</strong>
-              <span class="muted">${escapeHtml(b.authors.join(", ") || "No author")}</span>
-              <span class="hint">${plural(b.noOfCopies, "copy", "copies")}${out}${b.isbn ? ` · ISBN ${escapeHtml(b.isbn)}` : ""}</span>
-            </span>
-          </span>
-          <span class="list-side">
-            ${b.visibility === "private" ? `<span class="badge badge-info">${icon("visibility_off")}Private</span>` : ""}
-            <button class="icon-btn" type="button" data-edit aria-label="Edit ${escapeHtml(b.title)}" title="Edit">${icon("edit")}</button>
-            <button class="icon-btn" type="button" data-remove aria-label="Remove ${escapeHtml(b.title)}" title="Remove">${icon("delete")}</button>
-          </span>
-        </li>`;
-    }
-
-    function libraryBadgesHtml(l) {
-      const open = l.access !== "private" && l.handle;
-      return `${accessBadge(l.access)}
-        ${l.adminLocked ? LOCK_BADGE : ""}
-        ${open ? `<a class="badge badge-accent" href="${escapeHtml(catalogUrl(l.handle))}" target="_blank" rel="noopener">${icon("open_in_new")}Web page</a>` : ""}`;
-    }
-
-    function lockActionHtml(l) {
-      const [title, text, label, cls] = l.adminLocked
-        ? ["Unlock", "The owner can change who sees this library again. It stays private until they do.",
-          "Unlock", "btn-outline"]
-        : ["Make private and lock", "Only members can see it, the web page goes offline, and the owner can't open it up again until you unlock it.",
-          "Make private", "btn-danger-outline"];
-      return `
-        <div class="action">
-          <div class="action-text"><strong>${title}</strong><span>${text}</span></div>
-          <button class="btn ${cls} btn-xs" type="button" data-lock="${l.adminLocked ? "off" : "on"}">${label}</button>
-        </div>`;
-    }
-
-    function miniStatsHtml(l) {
-      return `
-        <div><strong>${formatNumber(l.bookCount)}</strong><span>Copies</span></div>
-        <div><strong>${formatNumber(l.uniqueCount)}</strong><span>Editions</span></div>
-        <div><strong>${formatNumber(l.memberCount)}</strong><span>Members</span></div>`;
-    }
-
-    function libraryHtml(l) {
-      return `
-        <div class="drawer-hero">
-          <span class="icon-tile" style="width:56px;height:56px">${icon("shelves")}</span>
-          <div style="min-width:0">
-            <h3>${escapeHtml(l.name)}</h3>
-            <div class="badges">${libraryBadgesHtml(l)}</div>
-          </div>
-        </div>
-        ${l.description ? `<p style="margin:0">${escapeHtml(l.description)}</p>` : ""}
-        <dl class="kv">
-          <dt>Owner</dt><dd>${userLink(l.ownerId, l.ownerUsername ? `@${l.ownerUsername}` : "No profile")}</dd>
-          <dt>Created</dt><dd>${escapeHtml(formatDate(l.createdAt))}</dd>
-          <dt>Library id</dt><dd class="uid">${escapeHtml(l.id)}</dd>
-        </dl>
-        <div class="mini-stats" data-stats>${miniStatsHtml(l)}</div>
-        <section class="section" aria-label="Members">
-          <h4 class="section-title">Members</h4>
-          <ul class="list">${l.members.map((m) => `
-            <li>
-              <a class="list-main" href="/admin/users.html#user=${encodeURIComponent(m.uid)}" style="color:inherit">${personHtml(m)}</a>
-              <span class="list-side">${ROLES[m.role]}</span>
-            </li>`).join("")}</ul>
-        </section>
-        <section class="section" aria-label="Books">
-          <h4 class="section-title">Books <span class="count-note">every book, private ones too</span></h4>
-          <div data-books>${loadingHtml("Loading books…")}</div>
-          <div class="load-more" data-books-more hidden><button class="btn btn-outline btn-sm" type="button">Load 25 more</button></div>
-        </section>
-        <section class="section action-cards" aria-label="Manage">
-          <div class="actions">
-            <div class="action">
-              <div class="action-text">
-                <strong>Import books</strong>
-                <span>Add books by hand from a CSV file. Only the title is required. A book that's
-                  already here gets more copies instead of a second entry.</span>
-              </div>
-              <div class="row-actions">
-                <button class="btn btn-ghost btn-xs" type="button" data-sample>${icon("description")}Download sample</button>
-                <button class="btn btn-outline btn-xs" type="button" data-import>${icon("upload_file")}Import CSV</button>
-              </div>
-              <input type="file" accept=".csv,text/csv" data-import-file hidden>
-            </div>
-          </div>
-          <div class="actions">
-            <div class="action">
-              <div class="action-text">
-                <strong>Export books</strong>
-                <span>Download every book in this library, private ones too, with copies and loans.</span>
-              </div>
-              <button class="btn btn-outline btn-xs" type="button" data-export>${icon("download")}Export CSV</button>
-            </div>
-          </div>
-          <div class="actions${l.adminLocked ? "" : " actions-danger"}" data-lock-slot>${lockActionHtml(l)}</div>
-        </section>`;
-    }
 
     /**
      * Locks or unlocks a library after confirming, then updates the library
@@ -351,253 +241,6 @@
       return state;
     }
 
-    /** The book editor. Resolves the edited fields, or null when cancelled. */
-    function editBookDialog(book) {
-      return new Promise((resolve) => {
-        const dialog = document.createElement("dialog");
-        dialog.className = "modal modal-wide";
-        dialog.setAttribute("aria-labelledby", "book-title");
-        const field = (id, label, value, extra = "") => `
-          <div class="field ${extra}">
-            <label for="${id}">${label}</label>
-            <input class="input" id="${id}" value="${escapeHtml(value ?? "")}" autocomplete="off">
-          </div>`;
-        dialog.innerHTML = `
-          <form method="dialog" class="modal-form">
-            <h2 class="title-lg" id="book-title">Edit book</h2>
-            <div class="form-grid">
-              ${field("b-title", "Title", book.title, "span-2")}
-              ${field("b-subtitle", "Subtitle", book.subtitle, "span-2")}
-              ${field("b-authors", "Authors", book.authors.join(", "), "span-2")}
-              ${field("b-isbn", "ISBN-13", book.isbn)}
-              ${field("b-genres", "Genres", book.categories.join(", "))}
-              ${field("b-cover", "Cover link", book.coverUrl, "span-2")}
-            </div>
-            <span class="hint">Separate authors and genres with commas. Copies, visibility and loans
-              don't change here.</span>
-            <div class="modal-actions">
-              <button class="btn btn-outline btn-sm" value="cancel" type="submit">Cancel</button>
-              <button class="btn btn-primary btn-sm" value="ok" type="submit">Save book</button>
-            </div>
-          </form>`;
-        document.body.append(dialog);
-        const read = (id) => dialog.querySelector(`#${id}`).value.trim();
-        const split = (text) => text.split(",").map((s) => s.trim()).filter(Boolean);
-        dialog.addEventListener("close", () => {
-          const ok = dialog.returnValue === "ok";
-          const values = ok && {
-            title: read("b-title"),
-            subtitle: read("b-subtitle") || null,
-            authors: split(read("b-authors")),
-            isbn: read("b-isbn") || null,
-            categories: split(read("b-genres")),
-            coverUrl: read("b-cover") || null,
-          };
-          dialog.remove();
-          resolve(values || null);
-        });
-        dialog.showModal();
-      });
-    }
-
-    // Same cap as the server; a bigger file gets turned away before upload
-    const IMPORT_MAX_BYTES = 2_000_000;
-
-    // Every column the import reads, with two filled-in rows to copy from
-    const SAMPLE_CSV = [
-      "title,subtitle,authors,isbn,genres,publisher,publishedDate,pageCount,language,description,coverUrl,copies,visibility,acquisition",
-      'Pride and Prejudice,,Jane Austen,9780141439518,Fiction;Classics,Penguin Classics,2003-01-30,480,en,"A witty story of manners, money and marriage.",,2,public,Bought',
-      "The Hobbit,There and Back Again,J. R. R. Tolkien,9780547928227,Fantasy,Mariner Books,2012-09-18,300,en,,,1,private,Gift from Asha",
-    ].join("\r\n") + "\r\n";
-
-    function saveFile(name, text) {
-      const url = URL.createObjectURL(new Blob([text], { type: "text/csv;charset=utf-8" }));
-      const link = Object.assign(document.createElement("a"), { href: url, download: name });
-      document.body.append(link);
-      link.click();
-      link.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-    }
-
-    /** Lists the bad rows of a rejected import. Resolves true to pick another file. */
-    function importProblemsDialog(err) {
-      return confirmDialog({
-        title: "Couldn't import",
-        message: `<p>${escapeHtml(err.message)}</p>
-          <ul class="hint" style="margin:8px 0 0;padding-left:18px">
-            ${err.data.details.map((line) => `<li>${escapeHtml(line)}</li>`).join("")}
-          </ul>`,
-        confirmLabel: "Choose another file",
-      });
-    }
-
-    /**
-     * The Import and Export CSV buttons. After an import, the book list
-     * reloads through [reloadBooks] and the counts move to match.
-     */
-    function wireCsv(drawer, library, reloadBooks) {
-      const importBtn = drawer.body.querySelector("[data-import]");
-      const exportBtn = drawer.body.querySelector("[data-export]");
-      const sampleBtn = drawer.body.querySelector("[data-sample]");
-      const fileInput = drawer.body.querySelector("[data-import-file]");
-      const base = `/libraries/${encodeURIComponent(library.id)}/books`;
-
-      sampleBtn.addEventListener("click", () => saveFile("shelfsnap-books-sample.csv", SAMPLE_CSV));
-
-      exportBtn.addEventListener("click", () => runAction(exportBtn, async () => {
-        const file = await api(`${base}/export`);
-        saveFile(file.filename, file.csv);
-      }, "Books exported"));
-
-      importBtn.addEventListener("click", () => fileInput.click());
-
-      fileInput.addEventListener("change", async () => {
-        const file = fileInput.files[0];
-        // Cleared so picking the same file again still fires change
-        fileInput.value = "";
-        if (!file) return;
-        if (file.size > IMPORT_MAX_BYTES) {
-          toast("The file is too big. Split it into files of up to 400 books.", "error");
-          return;
-        }
-
-        const confirmed = await confirmDialog({
-          title: "Import books",
-          message: `<p>Add the books in <strong>${escapeHtml(file.name)}</strong> to
-            ${escapeHtml(library.name)}.</p><p>A book that's already in the library, or listed twice,
-            gets more copies instead of a second entry. Every row is checked first: if any has a
-            problem, nothing is imported.</p>`,
-          confirmLabel: "Import",
-        });
-        if (!confirmed) return;
-
-        importBtn.disabled = true;
-        try {
-          const result = await api(`${base}/import`, { method: "POST", body: { csv: await file.text() } });
-          const parts = [plural(result.added, "new book", "new books")];
-          if (result.topped) parts.push(`${plural(result.topped, "book", "books")} got more copies`);
-          toast(`Imported ${plural(result.rows, "row", "rows")}: ${parts.join(", ")}`);
-
-          library.bookCount += result.copies;
-          library.uniqueCount += result.added;
-          drawer.body.querySelector("[data-stats]").innerHTML = miniStatsHtml(library);
-          const libs = panels.libraries.list;
-          if (libs.items.length) {
-            libs.update(libs.items.map((l) => (l.id === library.id
-              ? { ...l, bookCount: library.bookCount, uniqueCount: library.uniqueCount }
-              : l)));
-          }
-          reloadBooks();
-        } catch (err) {
-          if (!err.data?.details) toast(err.message, "error");
-          else if (await importProblemsDialog(err)) fileInput.click();
-        } finally {
-          importBtn.disabled = false;
-        }
-      });
-    }
-
-    function wireBooks(drawer, library) {
-      const body = drawer.body.querySelector("[data-books]");
-      const more = drawer.body.querySelector("[data-books-more]");
-      const moreBtn = more.querySelector("button");
-      let books = [];
-      let cursor = null;
-      const base = `/libraries/${encodeURIComponent(library.id)}/books`;
-
-      const render = () => {
-        body.innerHTML = books.length
-          ? `<ul class="list">${books.map(bookHtml).join("")}</ul>`
-          : emptyHtml("menu_book", "No books in this library.");
-        more.hidden = !cursor;
-      };
-
-      async function load(append) {
-        moreBtn.disabled = true;
-        try {
-          const page = await api(`${base}${append && cursor ? `?after=${encodeURIComponent(cursor)}` : ""}`);
-          books = append ? [...books, ...page.books] : page.books;
-          cursor = page.nextCursor;
-          render();
-        } catch (err) {
-          if (append) toast(err.message, "error");
-          else body.innerHTML = loadErrorHtml(err, "books");
-        } finally {
-          moreBtn.disabled = false;
-        }
-      }
-
-      moreBtn.addEventListener("click", () => load(true));
-      wireCsv(drawer, library, () => load(false));
-      body.addEventListener("click", async (event) => {
-        const row = event.target.closest("[data-book]");
-        if (!row) return;
-        const book = books.find((b) => b.id === row.dataset.book);
-        const path = `${base}/${encodeURIComponent(book.id)}`;
-
-        if (event.target.closest("[data-edit]")) {
-          const values = await editBookDialog(book);
-          if (!values) return;
-          let saved;
-          const ok = await runAction(null, async () => {
-            saved = await api(path, { method: "PATCH", body: values });
-          }, "Book saved");
-          if (ok) {
-            books = books.map((b) => (b.id === book.id ? saved : b));
-            render();
-          }
-        } else if (event.target.closest("[data-remove]")) {
-          const button = event.target.closest("[data-remove]");
-          const confirmed = await confirmDialog({
-            title: "Remove book",
-            message: `<p>"${escapeHtml(book.title)}" and its ${plural(book.noOfCopies, "copy", "copies")}
-              leave ${escapeHtml(library.name)}. The library's book counts go down to match.</p>`,
-            confirmLabel: "Remove book",
-            danger: true,
-          });
-          if (!confirmed) return;
-          const ok = await runAction(button, () => api(path, { method: "DELETE" }), "Book removed");
-          if (ok) {
-            books = books.filter((b) => b.id !== book.id);
-            render();
-          }
-        }
-      });
-
-      load(false);
-    }
-
-    // The lock action in the drawer; the hero badges redraw to match
-    function wireLock(drawer, library) {
-      const slot = drawer.body.querySelector("[data-lock-slot]");
-      slot.addEventListener("click", async (event) => {
-        const button = event.target.closest("[data-lock]");
-        if (!button) return;
-        const state = await setLock(library, button.dataset.lock === "on", button);
-        if (!state) return;
-        Object.assign(library, state);
-        drawer.body.querySelector(".drawer-hero .badges").innerHTML = libraryBadgesHtml(library);
-        slot.classList.toggle("actions-danger", !library.adminLocked);
-        slot.innerHTML = lockActionHtml(library);
-      });
-    }
-
-    async function openLibrary(id) {
-      history.replaceState(null, "", `#library=${encodeURIComponent(id)}`);
-      const drawer = openDrawer({
-        title: "Library",
-        onClose: () => history.replaceState(null, "", "#tab=libraries"),
-      });
-      try {
-        const library = await api(`/libraries/${encodeURIComponent(id)}`);
-        drawer.setTitle(library.name);
-        drawer.body.innerHTML = libraryHtml(library);
-        wireBooks(drawer, library);
-        wireLock(drawer, library);
-      } catch (err) {
-        drawer.body.innerHTML = loadErrorHtml(err, "this library");
-      }
-    }
 
     // ---------- Loans ----------
 
@@ -696,7 +339,7 @@
               <tr data-report="${escapeHtml(r.id)}">
                 <td><div class="person-text">
                   ${r.libraryAccess
-                    ? `<a href="#library=${encodeURIComponent(r.libraryId)}" data-library="${escapeHtml(r.libraryId)}"><strong>${escapeHtml(r.libraryName)}</strong></a>`
+                    ? `<a href="${libraryUrl(r.libraryId)}"><strong>${escapeHtml(r.libraryName)}</strong></a>`
                     : `<strong>${escapeHtml(r.libraryName)}</strong>`}
                   <span class="nowrap">${r.libraryAccess
                     ? `${accessBadge(r.libraryAccess)} ${r.libraryLocked ? LOCK_BADGE : ""}`
@@ -756,17 +399,13 @@
 
     // ---------- Row actions ----------
 
+    // The whole row opens the library page; the name is a real link, so
+    // keyboard focus and opening in a new tab work too
     const libBody = panels.libraries.el.querySelector("[data-body]");
     libBody.addEventListener("click", (event) => {
+      if (event.target.closest("a")) return;
       const row = event.target.closest("[data-open]");
-      if (row) openLibrary(row.dataset.open);
-    });
-    libBody.addEventListener("keydown", (event) => {
-      const row = event.target.closest("[data-open]");
-      if (row && (event.key === "Enter" || event.key === " ")) {
-        event.preventDefault();
-        openLibrary(row.dataset.open);
-      }
+      if (row) location.href = libraryUrl(row.dataset.open);
     });
 
     panels.loans.el.addEventListener("click", async (event) => {
@@ -813,12 +452,6 @@
     });
 
     panels.reports.el.addEventListener("click", async (event) => {
-      const link = event.target.closest("[data-library]");
-      if (link) {
-        event.preventDefault();
-        openLibrary(link.dataset.library);
-        return;
-      }
       const lockButton = event.target.closest("[data-lock-report]");
       if (lockButton) {
         const id = lockButton.closest("[data-report]").dataset.report;
@@ -889,9 +522,10 @@
     });
 
     const hash = new URLSearchParams(location.hash.slice(1));
+    // Old #library= links, from before libraries had their own page
     const linkedLibrary = hash.get("library");
-    showTab(panels[hash.get("tab")] ? hash.get("tab") : "libraries");
-    if (linkedLibrary) openLibrary(linkedLibrary);
+    if (linkedLibrary) location.replace(libraryUrl(linkedLibrary));
+    else showTab(panels[hash.get("tab")] ? hash.get("tab") : "libraries");
   </script>
 </body>
 </html>

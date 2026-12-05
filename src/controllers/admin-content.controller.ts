@@ -1,4 +1,5 @@
 import {
+  AggregateField,
   FieldValue,
   getFirestore,
   Timestamp,
@@ -23,6 +24,8 @@ import {
 } from "../utils/admin-handler";
 import { AdminError, fetchPage, nextCursor } from "../utils/admin-query";
 import { int, iso, num, str, strList } from "../utils/firestore-values";
+import { GENRES, MAX_GENRES_PER_BOOK } from "../constants/genres.constants";
+import { validGenreNames } from "../utils/genres";
 
 interface LibraryRow {
   id: string;
@@ -59,6 +62,8 @@ interface BookRow {
   isbn: string | null;
   coverUrl: string | null;
   categories: string[];
+  // App Genre enum names, up to MAX_GENRES_PER_BOOK
+  genres: string[];
   visibility: string;
   noOfCopies: number;
   lentCount: number;
@@ -73,10 +78,13 @@ interface BookEdit {
   isbn: string | null;
   coverUrl: string | null;
   categories: string[];
+  // Left out of an edit to keep the book's genres as they are
+  genres?: string[];
 }
 
 /** One row of an imported CSV, checked and ready to save. */
 interface ImportBook extends BookEdit {
+  genres: string[];
   description: string | null;
   publisher: string | null;
   publishedDate: string | null;
@@ -180,14 +188,16 @@ const OUTCOME_FROM: Record<LoanOutcome, string[]> = {
 
 const REVIEW_PATH = /^users\/[^/]+\/ratings\/[^/]+$/;
 
-// Book CSV columns, in export order. Authors and genres hold several values
-// split by semicolons, since author names can have commas in them.
+// Book CSV columns, in export order. Authors, genres and categories hold
+// several values split by semicolons, since author names can have commas in
+// them. Genres are the app's fixed list; categories are free subjects.
 const CSV_COLUMNS = [
   "title",
   "subtitle",
   "authors",
   "isbn",
   "genres",
+  "categories",
   "publisher",
   "publishedDate",
   "pageCount",
@@ -205,8 +215,8 @@ const CSV_HEADERS: Record<string, CsvColumn> = {
   ...Object.fromEntries(CSV_COLUMNS.map((c) => [c.toLowerCase(), c])),
   author: "authors",
   genre: "genres",
-  category: "genres",
-  categories: "genres",
+  category: "categories",
+  subjects: "categories",
   isbn13: "isbn",
   isbn10: "isbn",
   published: "publishedDate",
@@ -224,6 +234,22 @@ const IMPORT_MAX_COPIES = 99;
 const IMPORT_MAX_ERRORS = 20;
 // Firestore "in" filters take up to 30 values
 const IN_LIMIT = 30;
+
+// Genre filter value for books with no genres. Firestore can't query a
+// missing field, so those are found by reading books in chunks.
+const UNTAGGED = "untagged";
+const GENRE_FILTERS = [...Object.values(GENRES), UNTAGGED];
+const SCAN_CHUNK = 100;
+const SCAN_MAX = 600;
+
+// Case-insensitive label or enum name -> enum name
+const GENRE_LOOKUP = new Map(
+  Object.entries(GENRES).flatMap(([label, name]) => [
+    [label.toLowerCase(), name],
+    [name.toLowerCase(), name],
+  ]),
+);
+const GENRE_LABEL_OF = new Map(Object.entries(GENRES).map(([label, name]) => [name, label]));
 
 const db = getFirestore(firebaseApp);
 
@@ -396,6 +422,7 @@ function toBookRow(id: string, data: DocumentData): BookRow {
     isbn: str(data.isbn),
     coverUrl: str(data.coverUrl),
     categories: strList(data.categories),
+    genres: validGenreNames(data.genres),
     // Books saved before visibility existed are public
     visibility: str(data.visibility) ?? "public",
     noOfCopies: int(data.noOfCopies, 1),
@@ -405,14 +432,117 @@ function toBookRow(id: string, data: DocumentData): BookRow {
   };
 }
 
-/** Every book whatever its visibility, newest first. */
-async function listBooks(libraryId: string, after: string | null) {
+/**
+ * Reads [query] in chunks, keeping the books [keep] passes, until a page is
+ * full or SCAN_MAX books were read. The cursor is the last book read, so the
+ * next page picks up where this one stopped.
+ */
+async function scanBooks(
+  query: Query,
+  after: DocumentSnapshot | null,
+  keep: (data: DocumentData) => boolean,
+) {
+  const books: BookRow[] = [];
+  let cursor = after;
+  for (let scanned = 0; scanned < SCAN_MAX; scanned += SCAN_CHUNK) {
+    const page = await fetchPage(query, SCAN_CHUNK, cursor);
+    for (const [i, doc] of page.docs.entries()) {
+      cursor = doc;
+      if (keep(doc.data())) books.push(toBookRow(doc.id, doc.data()));
+      if (books.length === BOOK_PAGE_SIZE) {
+        const more = i < page.docs.length - 1 || page.hasMore;
+        return { books, nextCursor: more ? doc.id : null };
+      }
+    }
+    if (!page.hasMore) return { books, nextCursor: null };
+  }
+  return { books, nextCursor: cursor?.id ?? null };
+}
+
+/** A search for an ISBN-10 or 13, as the ISBN-13 the app stores. */
+function searchIsbn(q: string) {
+  const digits = q.replace(/[\s-]/g, "").toUpperCase();
+  if (/^\d{13}$/.test(digits)) return digits;
+  if (/^\d{9}[\dX]$/.test(digits)) return toIsbn13(digits);
+  return null;
+}
+
+/**
+ * Every book whatever its visibility. [q] matches title, subtitle and
+ * author word starts (or an ISBN) and [genre] is an enum name or UNTAGGED.
+ * Only indexes the app already deploys are used: a search or the plain list
+ * comes newest first, a genre alone in no set order.
+ */
+async function listBooks(
+  libraryId: string,
+  after: string | null,
+  q = "",
+  genre: string | null = null,
+) {
   const books = db.collection("libraries").doc(libraryId).collection("books");
   const cursor = after ? await books.doc(after).get() : null;
-  const page = await fetchPage(books.orderBy("addedAt", "desc"), BOOK_PAGE_SIZE, cursor);
+  const hasGenre = (data: DocumentData) => {
+    const genres = validGenreNames(data.genres);
+    return genre === UNTAGGED ? genres.length === 0 : !genre || genres.includes(genre);
+  };
+
+  const isbn = searchIsbn(q);
+  if (isbn) return scanBooks(books.where("isbn", "==", isbn), cursor, hasGenre);
+
+  const words = [...new Set(sanitizeWords(q))];
+  if (words.length) {
+    // One array-contains per query: the longest word narrows the most, the
+    // rest are checked on each book
+    const [first, ...rest] = [...words].sort((a, b) => b.length - a.length);
+    const query = books
+      .where("searchTokens", "array-contains", first)
+      .orderBy("addedAt", "desc");
+    return scanBooks(query, cursor, (data) => {
+      const tokens = new Set(strList(data.searchTokens));
+      return rest.every((w) => tokens.has(w)) && hasGenre(data);
+    });
+  }
+
+  if (genre === UNTAGGED) return scanBooks(books.orderBy("addedAt", "desc"), cursor, hasGenre);
+
+  const query = genre
+    ? books.where("genres", "array-contains", genre)
+    : books.orderBy("addedAt", "desc");
+  const page = await fetchPage(query, BOOK_PAGE_SIZE, cursor);
   return {
     books: page.docs.map((doc) => toBookRow(doc.id, doc.data())),
     nextCursor: nextCursor(page),
+  };
+}
+
+/**
+ * Books per genre, books with any genre, and copies out on loan, from
+ * aggregation queries: about one read per thousand books each, not one per
+ * book. "Tagged" uses != [], which also leaves out books with no genres
+ * field at all.
+ */
+async function libraryGenreStats(libraryId: string) {
+  const libraryRef = db.collection("libraries").doc(libraryId);
+  const library = await libraryRef.get();
+  if (!library.exists) throw new AdminError(404, "No library with that id");
+  const books = libraryRef.collection("books");
+
+  const names = Object.values(GENRES);
+  const [counts, tagged, lent] = await Promise.all([
+    Promise.all(names.map((name) =>
+      books.where("genres", "array-contains", name).count().get())),
+    books.where("genres", "!=", []).count().get(),
+    books.aggregate({ lent: AggregateField.sum("lentCount") }).get(),
+  ]);
+
+  return {
+    genres: names
+      .map((name, i) => ({ name, count: counts[i].data().count }))
+      .filter((g) => g.count > 0)
+      .sort((a, b) => b.count - a.count),
+    tagged: tagged.data().count,
+    total: num(library.get("uniqueCount")),
+    lentOut: lent.data().lent ?? 0,
   };
 }
 
@@ -428,6 +558,20 @@ function cleanList(value: unknown, max: number, label: string) {
   return [...new Set(items)];
 }
 
+/** Genre labels or enum names, as enum names. Unknown ones are refused. */
+function parseGenres(value: unknown): string[] {
+  const items = cleanList(value, MAX_GENRES_PER_BOOK * 2, "Genres");
+  const names = items.map((g) => {
+    const name = GENRE_LOOKUP.get(g.toLowerCase());
+    if (!name) throw new AdminError(400, `"${g}" isn't one of the app's genres`);
+    return name;
+  });
+  const unique = [...new Set(names)];
+  if (unique.length > MAX_GENRES_PER_BOOK) {
+    throw new AdminError(400, `A book can have at most ${MAX_GENRES_PER_BOOK} genres`);
+  }
+  return unique;
+}
 
 function parseBookEdit(body: unknown): BookEdit {
   const input = (body ?? {}) as Record<string, unknown>;
@@ -447,8 +591,23 @@ function parseBookEdit(body: unknown): BookEdit {
     authors: cleanList(input.authors ?? [], 20, "Authors"),
     isbn,
     coverUrl: httpsUrl(input.coverUrl, "Cover link"),
-    categories: cleanList(input.categories ?? [], 10, "Genres"),
+    categories: cleanList(input.categories ?? [], 10, "Categories"),
+    ...(input.genres !== undefined && { genres: parseGenres(input.genres) }),
   };
+}
+
+/**
+ * An admin's genres become the shared cache entry for the book, so the next
+ * library to add it gets them too. Clearing them drops the entry, so wrong
+ * genres don't spread; the next add asks the model again.
+ */
+async function setCachedGenres(key: string, genres: string[]) {
+  const ref = db.collection("bookGenres").doc(key);
+  if (genres.length) {
+    await ref.set({ genres, source: "admin", updatedAt: FieldValue.serverTimestamp() });
+  } else {
+    await ref.delete();
+  }
 }
 
 /**
@@ -470,22 +629,29 @@ async function editBook(
   const before = toBookRow(bookId, data);
   const keyChanged =
     before.title !== edit.title || before.authors[0] !== edit.authors[0];
-
-  await ref.update({
-    ...edit,
+  const key = keyChanged ? readingKey(edit.title, edit.authors) : str(data.readingKey);
+  // Firestore refuses undefined, so genres only go in when they were sent
+  const { genres, ...fields } = edit;
+  const changes: DocumentData = {
+    ...fields,
+    ...(genres && { genres }),
     searchTokens: searchTokens(edit),
-    ...(keyChanged && { readingKey: readingKey(edit.title, edit.authors) }),
-  });
+    ...(keyChanged && { readingKey: key }),
+  };
+
+  await ref.update(changes);
+  const genresChanged = genres !== undefined && genres.join() !== before.genres.join();
+  if (genresChanged && key) await setCachedGenres(key, genres);
 
   const { title, subtitle, authors, isbn, coverUrl, categories } = before;
   await logAdminAction(
     adminUid,
     "book.edit",
     { type: "book", id: `${libraryId}/${bookId}` },
-    { title, subtitle, authors, isbn, coverUrl, categories },
+    { title, subtitle, authors, isbn, coverUrl, categories, genres: before.genres },
     edit,
   );
-  return toBookRow(bookId, { ...data, ...edit });
+  return toBookRow(bookId, { ...data, ...changes });
 }
 
 /** Removes a book and takes its copies off the library counts in one go. */
@@ -576,16 +742,38 @@ function importVisibility(value: string) {
   return visibility;
 }
 
+/**
+ * The genres and categories cells. Exports made before the two were split
+ * put free subjects under "genres", so anything there that isn't one of the
+ * app's genres moves to categories instead of failing the row.
+ */
+function importGenres(genreCell: string, categoryCell: string) {
+  const genres: string[] = [];
+  const categories = splitList(categoryCell);
+  for (const value of splitList(genreCell)) {
+    const name = GENRE_LOOKUP.get(value.toLowerCase());
+    if (name) genres.push(name);
+    else categories.push(value);
+  }
+  const unique = [...new Set(genres)];
+  if (unique.length > MAX_GENRES_PER_BOOK) {
+    throw new AdminError(400, `A book can have at most ${MAX_GENRES_PER_BOOK} genres`);
+  }
+  return { genres: unique, categories: cleanList(categories, 10, "Categories") };
+}
+
 function parseImportRow(cell: (column: CsvColumn) => string): ImportBook {
   const title = optionalText(cell("title"), 300, "Title");
   if (!title) throw new AdminError(400, "Title is required");
+  const { genres, categories } = importGenres(cell("genres"), cell("categories"));
   return {
     title,
     subtitle: optionalText(cell("subtitle"), 300, "Subtitle"),
     authors: cleanList(splitList(cell("authors")), 20, "Authors"),
     isbn: importIsbn(cell("isbn")),
     coverUrl: httpsUrl(cell("coverUrl"), "Cover link"),
-    categories: cleanList(splitList(cell("genres")), 10, "Genres"),
+    categories,
+    genres,
     description: optionalText(cell("description"), 5000, "Description"),
     publisher: optionalText(cell("publisher"), 200, "Publisher"),
     publishedDate: importDate(cell("publishedDate")),
@@ -802,6 +990,7 @@ async function exportBooks(libraryId: string) {
       str(d.subtitle),
       strList(d.authors).join("; "),
       str(d.isbn),
+      validGenreNames(d.genres).map((g) => GENRE_LABEL_OF.get(g) ?? g).join("; "),
       strList(d.categories).join("; "),
       str(d.publisher),
       str(d.publishedDate),
@@ -852,6 +1041,18 @@ async function listLoans(status: string | null, after: string | null) {
   if (status) query = query.where("status", "==", status);
   query = query.orderBy("requestedOn", "desc");
 
+  const page = await fetchPage(query, PAGE_SIZE, await cursorDoc("loans", after));
+  return {
+    loans: page.docs.map((doc) => toLoanRow(doc.id, doc.data())),
+    nextCursor: nextCursor(page),
+  };
+}
+
+/** One library's loans, newest first, on the app's (libraryId, requestedOn) index. */
+async function listLibraryLoans(libraryId: string, after: string | null) {
+  const query = db.collection("loans")
+    .where("libraryId", "==", libraryId)
+    .orderBy("requestedOn", "desc");
   const page = await fetchPage(query, PAGE_SIZE, await cursorDoc("loans", after));
   return {
     loans: page.docs.map((doc) => toLoanRow(doc.id, doc.data())),
@@ -1110,8 +1311,23 @@ export const putLibraryLock = adminRoute("Failed to change the library lock", (r
   return setLibraryLock(req.user!.uid, param(req, "id"), locked);
 });
 
-export const getLibraryBooks =adminRoute("Failed to load books", (req) =>
-  listBooks(param(req, "id"), cursorParam(req)),
+export const getLibraryBooks = adminRoute("Failed to load books", (req) => {
+  const q = queryText(req, "q");
+  if (q.length > 100) throw new AdminError(400, "Search must be under 100 characters");
+  return listBooks(
+    param(req, "id"),
+    cursorParam(req),
+    q,
+    filterParam(queryText(req, "genre"), GENRE_FILTERS, "genre"),
+  );
+});
+
+export const getLibraryGenres = adminRoute("Failed to load the genre counts", (req) =>
+  libraryGenreStats(param(req, "id")),
+);
+
+export const getLibraryLoans = adminRoute("Failed to load the library's loans", (req) =>
+  listLibraryLoans(param(req, "id"), cursorParam(req)),
 );
 
 export const patchBook = adminRoute("Failed to save the book", (req) =>

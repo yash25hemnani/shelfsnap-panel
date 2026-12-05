@@ -23,6 +23,8 @@ import {
   getLibraries,
   getLibraryBooks,
   getLibraryDetail,
+  getLibraryGenres,
+  getLibraryLoans,
   getLoans,
   getReports,
   getReviews,
@@ -59,6 +61,8 @@ router.delete("/users/:uid", removeUser);
 router.get("/libraries", getLibraries);
 router.get("/libraries/:id", getLibraryDetail);
 router.put("/libraries/:id/lock", putLibraryLock);
+router.get("/libraries/:id/genres", getLibraryGenres);
+router.get("/libraries/:id/loans", getLibraryLoans);
 router.get("/libraries/:id/books", getLibraryBooks);
 router.get("/libraries/:id/books/export", getBooksExport);
 router.post("/libraries/:id/books/import", postBooksImport);

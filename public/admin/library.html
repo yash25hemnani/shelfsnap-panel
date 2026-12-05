@@ -1,0 +1,790 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Library · ShelfSnap Admin</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,400,0..1,0&display=block">
+  <link rel="stylesheet" href="/admin/css/admin.css">
+</head>
+<body>
+  <div class="boot" id="boot" aria-live="polite">
+    <span class="material-symbols-outlined" aria-label="Loading">progress_activity</span>
+  </div>
+
+  <div class="shell">
+    <div class="main">
+      <main class="content">
+        <a class="back-link" href="/admin/content.html#tab=libraries">
+          <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>Libraries</a>
+
+        <header class="lib-head" data-head></header>
+
+        <div class="tabs" role="tablist" aria-label="Library" data-tabs hidden>
+          <button class="tab" role="tab" id="tab-overview" aria-controls="panel-overview" data-tab="overview">
+            <span class="material-symbols-outlined" aria-hidden="true">space_dashboard</span>Overview</button>
+          <button class="tab" role="tab" id="tab-books" aria-controls="panel-books" data-tab="books">
+            <span class="material-symbols-outlined" aria-hidden="true">menu_book</span>Books
+            <span class="tab-count" data-count="books"></span></button>
+          <button class="tab" role="tab" id="tab-members" aria-controls="panel-members" data-tab="members">
+            <span class="material-symbols-outlined" aria-hidden="true">group</span>Members
+            <span class="tab-count" data-count="members"></span></button>
+          <button class="tab" role="tab" id="tab-loans" aria-controls="panel-loans" data-tab="loans">
+            <span class="material-symbols-outlined" aria-hidden="true">swap_horiz</span>Loans</button>
+          <button class="tab" role="tab" id="tab-manage" aria-controls="panel-manage" data-tab="manage">
+            <span class="material-symbols-outlined" aria-hidden="true">settings</span>Manage</button>
+        </div>
+
+        <section class="lib-panel" role="tabpanel" id="panel-overview" aria-labelledby="tab-overview" hidden>
+          <div class="lib-stats" data-stats></div>
+          <section class="card shelf-card" aria-labelledby="shelf-title">
+            <div class="card-header">
+              <h2 class="title-md" id="shelf-title">Genres on the shelf</h2>
+              <span class="count-note">One spine per genre, wider for more books. Pick one to see its books.</span>
+            </div>
+            <div data-shelf></div>
+          </section>
+          <div class="grid-2 lib-split">
+            <section class="card" aria-labelledby="about-title">
+              <h2 class="title-md card-title" id="about-title">About</h2>
+              <div data-about></div>
+            </section>
+            <section class="card" aria-labelledby="newest-title">
+              <div class="card-header">
+                <h2 class="title-md" id="newest-title">Newest books</h2>
+                <button class="btn btn-ghost btn-xs" type="button" data-goto="books">See all books</button>
+              </div>
+              <div data-newest></div>
+            </section>
+          </div>
+        </section>
+
+        <section class="card lib-panel" role="tabpanel" id="panel-books" aria-labelledby="tab-books" hidden>
+          <div class="toolbar">
+            <label class="search">
+              <span class="material-symbols-outlined" aria-hidden="true">search</span>
+              <span class="sr-only">Search books</span>
+              <input class="input" type="search" placeholder="Title, author or ISBN" autocomplete="off" data-search>
+            </label>
+            <label class="genre-filter">
+              <span class="sr-only">Genre</span>
+              <select class="input" data-genre></select>
+            </label>
+          </div>
+          <p class="count-note books-note" data-books-note></p>
+          <div data-body></div>
+          <div class="load-more" data-more hidden><button class="btn btn-outline btn-sm" type="button">Load more</button></div>
+        </section>
+
+        <section class="card lib-panel" role="tabpanel" id="panel-members" aria-labelledby="tab-members" hidden>
+          <div data-members></div>
+        </section>
+
+        <section class="card lib-panel" role="tabpanel" id="panel-loans" aria-labelledby="tab-loans" hidden>
+          <div class="toolbar"><span class="count-note">Every loan of this library's books, newest request first.</span></div>
+          <div data-body></div>
+          <div class="load-more" data-more hidden><button class="btn btn-outline btn-sm" type="button">Load 20 more</button></div>
+        </section>
+
+        <section class="lib-panel manage-grid" role="tabpanel" id="panel-manage" aria-labelledby="tab-manage" hidden>
+          <div class="actions action-cards">
+            <div class="action">
+              <div class="action-text">
+                <strong>Import books</strong>
+                <span>Add books from a CSV file. Only the title is required. A book that's already here
+                  gets more copies instead of a second entry. Up to 400 books a file.</span>
+              </div>
+              <div class="row-actions">
+                <button class="btn btn-ghost btn-xs" type="button" data-sample>
+                  <span class="material-symbols-outlined" aria-hidden="true">description</span>Download sample</button>
+                <button class="btn btn-outline btn-xs" type="button" data-import>
+                  <span class="material-symbols-outlined" aria-hidden="true">upload_file</span>Import CSV</button>
+              </div>
+              <input type="file" accept=".csv,text/csv" data-import-file hidden>
+            </div>
+          </div>
+          <div class="actions action-cards">
+            <div class="action">
+              <div class="action-text">
+                <strong>Export books</strong>
+                <span>Download every book, private ones too, with genres, categories, copies and loans.
+                  The file imports back as it is.</span>
+              </div>
+              <button class="btn btn-outline btn-xs" type="button" data-export>
+                <span class="material-symbols-outlined" aria-hidden="true">download</span>Export CSV</button>
+            </div>
+          </div>
+          <div class="actions action-cards" data-lock-slot></div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script type="module">
+    import { startAdminPage, escapeHtml } from "/admin/js/shell.js";
+    import { api } from "/admin/js/api.js";
+    import { formatDate, formatNumber, formatRelative } from "/admin/js/format.js";
+    import {
+      accessBadge, catalogUrl, confirmDialog, coverHtml, emptyHtml, icon,
+      loadErrorHtml, loadingHtml, pagedList, personHtml, runAction, statusBadge, toast,
+    } from "/admin/js/ui.js";
+
+    // The app's genres in its own order: stored enum name and label
+    const GENRES = [
+      ["fantasy", "Fantasy"], ["scienceFiction", "Science Fiction"], ["romance", "Romance"],
+      ["romantasy", "Romantasy"], ["mystery", "Mystery"], ["thriller", "Thriller"],
+      ["horror", "Horror"], ["historicalFiction", "Historical Fiction"],
+      ["literaryFiction", "Literary Fiction"], ["classics", "Classics"],
+      ["youngAdult", "Young Adult"], ["children", "Children"], ["lgbtq", "LGBTQ+"],
+      ["erotica", "Erotica"], ["smut", "Smut"], ["bdsm", "BDSM"], ["darkRomance", "Dark Romance"],
+      ["graphicNovels", "Graphic Novels"], ["manga", "Manga"], ["poetry", "Poetry"],
+      ["biographyMemoir", "Biography & Memoir"], ["history", "History"],
+      ["selfHelp", "Self-Help"], ["psychology", "Psychology"], ["trueCrime", "True Crime"],
+    ];
+    const GENRE_LABEL = Object.fromEntries(GENRES);
+    const MAX_GENRES = 2;
+    // Bookcloth colours for spines and genre dots, dark enough for white text
+    const CLOTH = ["#2f6b4f", "#4a6684", "#8a3b3b", "#8f6a1f", "#6b4a6e", "#2d6767", "#7a5a3a", "#55745a"];
+    const clothOf = (name) => CLOTH[Math.max(0, GENRES.findIndex(([n]) => n === name)) % CLOTH.length];
+
+    const ROLES = {
+      owner: '<span class="badge badge-secondary">Owner</span>',
+      editor: '<span class="badge badge-accent">Editor</span>',
+      member: '<span class="badge badge-info">Member</span>',
+    };
+    const LOCK_BADGE = `<span class="badge badge-error">${icon("lock")}Locked</span>`;
+    const TABS = ["overview", "books", "members", "loans", "manage"];
+
+    await startAdminPage({ active: "content", crumbs: ["Governance", "Content & Libraries", "Library"] });
+
+    const id = new URLSearchParams(location.search).get("id");
+    const base = `/libraries/${encodeURIComponent(id ?? "")}`;
+    const $ = (selector, root = document) => root.querySelector(selector);
+    const plural = (n, one, many) => `${formatNumber(n)} ${n === 1 ? one : many}`;
+    const userLink = (uid, label) => uid
+      ? `<a href="/admin/users.html#user=${encodeURIComponent(uid)}">${escapeHtml(label)}</a>`
+      : escapeHtml(label);
+
+    let library = null;
+    // Genre counts go stale after an edit or import; the overview reloads them when next shown
+    let statsStale = true;
+
+    // ---------- Header ----------
+
+    function headHtml(l) {
+      const open = l.access !== "private" && l.handle;
+      return `
+        <div class="lib-title">
+          <h1 class="headline-xl">${escapeHtml(l.name)}</h1>
+          <div class="badges">${accessBadge(l.access)} ${l.adminLocked ? LOCK_BADGE : ""}</div>
+          <p class="lib-meta">
+            Owned by ${userLink(l.ownerId, l.ownerUsername ? `@${l.ownerUsername}` : "someone with no profile")},
+            created ${escapeHtml(formatDate(l.createdAt))}.
+            ${plural(l.bookCount, "copy", "copies")} of ${plural(l.uniqueCount, "book", "books")}.
+          </p>
+        </div>
+        ${open ? `<a class="btn btn-outline btn-sm" href="${escapeHtml(catalogUrl(l.handle))}" target="_blank" rel="noopener">
+          ${icon("open_in_new")}Open web page</a>` : ""}`;
+    }
+
+    function drawHead() {
+      $("[data-head]").innerHTML = headHtml(library);
+      $('[data-count="books"]').textContent = formatNumber(library.uniqueCount);
+      $('[data-count="members"]').textContent = formatNumber(library.members.length);
+      $(".crumbs strong").textContent = library.name;
+      document.title = `${library.name} · ShelfSnap Admin`;
+    }
+
+    // ---------- Overview ----------
+
+    function statsHtml(stats) {
+      const cell = (value, label, sub = "") => `
+        <div><strong>${value}</strong><span>${label}</span>${sub ? `<span class="hint">${sub}</span>` : ""}</div>`;
+      const share = stats && stats.total ? Math.round((stats.tagged / stats.total) * 100) : null;
+      return `
+        ${cell(formatNumber(library.bookCount), "Copies")}
+        ${cell(formatNumber(library.uniqueCount), "Books")}
+        ${cell(formatNumber(library.members.length), "Members")}
+        ${cell(stats ? formatNumber(stats.lentOut) : "…", "Lent out")}
+        ${cell(share === null ? "…" : `${share}%`, "Have genres",
+          stats ? `${formatNumber(stats.total - stats.tagged)} still without` : "")}`;
+    }
+
+    // Same genre, same height, so the shelf doesn't jump between visits
+    function spineHeight(name) {
+      let h = 0;
+      for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) % 997;
+      return 72 + (h % 28);
+    }
+
+    function shelfHtml(stats) {
+      const untagged = Math.max(0, stats.total - stats.tagged);
+      if (!stats.genres.length && !untagged) return emptyHtml("shelves", "No books yet.");
+      const spines = stats.genres.map((g, i) => `
+        <button class="spine" type="button" data-genre-pick="${g.name}"
+          style="--grow:${g.count};--h:${spineHeight(g.name)}%;--cloth:${clothOf(g.name)};--i:${i}"
+          aria-label="${escapeHtml(GENRE_LABEL[g.name])}, ${plural(g.count, "book", "books")}"
+          title="${escapeHtml(GENRE_LABEL[g.name])}: ${plural(g.count, "book", "books")}">
+          <span>${escapeHtml(GENRE_LABEL[g.name])}</span>
+        </button>`).join("");
+      const blank = untagged ? `
+        <button class="spine spine-blank" type="button" data-genre-pick="untagged"
+          style="--grow:${untagged};--h:64%;--i:${stats.genres.length}"
+          aria-label="No genres yet, ${plural(untagged, "book", "books")}"
+          title="No genres yet: ${plural(untagged, "book", "books")}">
+          <span>No genres yet</span>
+        </button>` : "";
+      const legend = stats.genres.slice(0, 8).map((g) => `
+        <li><span class="genre-dot" style="--cloth:${clothOf(g.name)}"></span>
+          ${escapeHtml(GENRE_LABEL[g.name])} <span class="muted">${formatNumber(g.count)}</span></li>`).join("");
+      const rest = stats.genres.length > 8 ? `<li class="muted">and ${stats.genres.length - 8} more</li>` : "";
+      return `
+        <div class="shelf" role="group" aria-label="Books per genre">${spines}${blank}</div>
+        <div class="shelf-ledge" aria-hidden="true"></div>
+        <ul class="shelf-legend">${legend}${rest}</ul>
+        <p class="hint">A book can have two genres, so the spines add up to more than the book count.</p>`;
+    }
+
+    function aboutHtml(l) {
+      const join = l.access === "private" ? "Members only" : l.access === "public" ? "Anyone can find it" : "Anyone with the link";
+      return `
+        ${l.description ? `<p class="lib-description">${escapeHtml(l.description)}</p>` : '<p class="hint">No description.</p>'}
+        <dl class="kv">
+          <dt>Who can see it</dt><dd>${escapeHtml(join)}${l.adminLocked ? ", locked by an admin" : ""}</dd>
+          <dt>Web page</dt><dd>${l.handle ? `/lib/${escapeHtml(l.handle)}${l.access === "private" ? ' <span class="hint">offline while private</span>' : ""}` : '<span class="muted">None</span>'}</dd>
+          <dt>Last change</dt><dd>${escapeHtml(formatRelative(l.updatedAt))}</dd>
+          <dt>Library id</dt><dd class="uid">${escapeHtml(l.id)}</dd>
+        </dl>`;
+    }
+
+    async function loadStats() {
+      statsStale = false;
+      $("[data-shelf]").innerHTML = loadingHtml("Counting genres…");
+      try {
+        const stats = await api(`${base}/genres`);
+        $("[data-stats]").innerHTML = statsHtml(stats);
+        $("[data-shelf]").innerHTML = shelfHtml(stats);
+      } catch (err) {
+        statsStale = true;
+        $("[data-shelf]").innerHTML = loadErrorHtml(err, "the genre counts");
+      }
+    }
+
+    async function loadNewest() {
+      const box = $("[data-newest]");
+      box.innerHTML = loadingHtml();
+      try {
+        const page = await api(`${base}/books`);
+        const books = page.books.slice(0, 5);
+        box.innerHTML = books.length
+          ? `<ul class="list">${books.map((b) => `
+              <li>
+                <span class="list-main book-cell">${coverHtml(b.coverUrl, b.title)}
+                  <span class="person-text"><strong>${escapeHtml(b.title)}</strong>
+                  <span class="muted">${escapeHtml(b.authors.join(", ") || "No author")}</span></span></span>
+                <span class="list-side">${genrePillsHtml(b.genres)}
+                  <span class="hint nowrap">${escapeHtml(formatRelative(b.addedAt))}</span></span>
+              </li>`).join("")}</ul>`
+          : emptyHtml("menu_book", "No books yet.");
+      } catch (err) {
+        box.innerHTML = loadErrorHtml(err, "books");
+      }
+    }
+
+    $("#panel-overview").addEventListener("click", (event) => {
+      const spine = event.target.closest("[data-genre-pick]");
+      if (spine) {
+        genreSelect.value = spine.dataset.genrePick;
+        searchInput.value = "";
+        showTab("books");
+        books.reload();
+        return;
+      }
+      const goto = event.target.closest("[data-goto]");
+      if (goto) showTab(goto.dataset.goto);
+    });
+
+    // ---------- Books ----------
+
+    function genrePillsHtml(genres) {
+      return genres.map((g) => `
+        <span class="genre-pill"><span class="genre-dot" style="--cloth:${clothOf(g)}"></span>${escapeHtml(GENRE_LABEL[g] ?? g)}</span>`).join("");
+    }
+
+    function bookHtml(b) {
+      const out = b.lentCount ? `, ${formatNumber(b.lentCount)} out` : "";
+      return `
+        <li data-book="${escapeHtml(b.id)}">
+          <span class="list-main book-cell">
+            ${coverHtml(b.coverUrl, b.title)}
+            <span class="person-text">
+              <strong>${escapeHtml(b.title)}</strong>
+              <span class="muted">${escapeHtml(b.authors.join(", ") || "No author")}</span>
+              <span class="hint">${plural(b.noOfCopies, "copy", "copies")}${out}${b.isbn ? `, ISBN ${escapeHtml(b.isbn)}` : ""}, added ${escapeHtml(formatRelative(b.addedAt))}</span>
+            </span>
+          </span>
+          <span class="list-side book-side">
+            <span class="genre-pills">${b.genres.length ? genrePillsHtml(b.genres) : '<span class="hint">No genres</span>'}</span>
+            ${b.visibility === "private" ? `<span class="badge badge-info">${icon("visibility_off")}Private</span>` : ""}
+            <button class="icon-btn" type="button" data-edit aria-label="Edit ${escapeHtml(b.title)}" title="Edit">${icon("edit")}</button>
+            <button class="icon-btn" type="button" data-remove aria-label="Remove ${escapeHtml(b.title)}" title="Remove">${icon("delete")}</button>
+          </span>
+        </li>`;
+    }
+
+    const booksPanel = $("#panel-books");
+    const searchInput = $("[data-search]", booksPanel);
+    const genreSelect = $("[data-genre]", booksPanel);
+    genreSelect.innerHTML = `
+      <option value="">All genres</option>
+      <option value="untagged">No genres yet</option>
+      ${GENRES.map(([name, label]) => `<option value="${name}">${escapeHtml(label)}</option>`).join("")}`;
+
+    function booksNote() {
+      const q = searchInput.value.trim();
+      const g = genreSelect.value;
+      if (q) return "Matches on title, subtitle, author word starts or ISBN, newest first.";
+      if (g === "untagged") return "Books with no genres, newest first. Tag them with the edit button.";
+      if (g) return "In no set order: sorting a genre newest first needs a Firestore index the app doesn't have.";
+      return "Every book, private ones too, newest first.";
+    }
+
+    const books = pagedList({
+      body: $("[data-body]", booksPanel),
+      more: $("[data-more]", booksPanel),
+      what: "books",
+      render(items) {
+        $("[data-books-note]", booksPanel).textContent = booksNote();
+        if (!items.length) {
+          return emptyHtml("menu_book", searchInput.value.trim() || genreSelect.value
+            ? "No books match. Try another search or genre."
+            : "No books in this library.");
+        }
+        return `<ul class="list">${items.map(bookHtml).join("")}</ul>`;
+      },
+      async fetchPage(after) {
+        const params = new URLSearchParams();
+        const q = searchInput.value.trim();
+        if (q) params.set("q", q);
+        if (genreSelect.value) params.set("genre", genreSelect.value);
+        if (after) params.set("after", after);
+        const page = await api(`${base}/books?${params}`);
+        return { items: page.books, nextCursor: page.nextCursor };
+      },
+    });
+
+    let searchTimer;
+    searchInput.addEventListener("input", () => {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(() => books.reload(), 350);
+    });
+    genreSelect.addEventListener("change", () => books.reload());
+
+    /** Toggle chips for the app's genres, up to MAX_GENRES picked. */
+    function genrePickerHtml(selected) {
+      return GENRES.map(([name, label]) => `
+        <button class="chip genre-chip" type="button" data-pick="${name}" aria-pressed="${selected.includes(name)}">
+          <span class="genre-dot" style="--cloth:${clothOf(name)}"></span>${escapeHtml(label)}</button>`).join("");
+    }
+
+    /** The book editor. Resolves the edited fields, or null when cancelled. */
+    function editBookDialog(book) {
+      return new Promise((resolve) => {
+        const dialog = document.createElement("dialog");
+        dialog.className = "modal modal-wide";
+        dialog.setAttribute("aria-labelledby", "book-title");
+        const field = (fid, label, value, extra = "") => `
+          <div class="field ${extra}">
+            <label for="${fid}">${label}</label>
+            <input class="input" id="${fid}" value="${escapeHtml(value ?? "")}" autocomplete="off">
+          </div>`;
+        dialog.innerHTML = `
+          <form method="dialog" class="modal-form">
+            <h2 class="title-lg" id="book-title">Edit book</h2>
+            <div class="form-grid">
+              ${field("b-title", "Title", book.title, "span-2")}
+              ${field("b-subtitle", "Subtitle", book.subtitle, "span-2")}
+              ${field("b-authors", "Authors", book.authors.join(", "))}
+              ${field("b-isbn", "ISBN-13", book.isbn)}
+              <fieldset class="field span-2 genre-field">
+                <legend>Genres <span class="hint" data-pick-note></span></legend>
+                <div class="chips" data-picker>${genrePickerHtml(book.genres)}</div>
+              </fieldset>
+              ${field("b-categories", "Categories", book.categories.join(", "), "span-2")}
+              ${field("b-cover", "Cover link", book.coverUrl, "span-2")}
+            </div>
+            <span class="hint">Genres drive the app's filters and stats; picking them here also fixes them
+              for every library that adds this book later. Categories are the book provider's own
+              subjects. Separate authors and categories with commas.</span>
+            <div class="modal-actions">
+              <button class="btn btn-outline btn-sm" value="cancel" type="submit">Cancel</button>
+              <button class="btn btn-primary btn-sm" value="ok" type="submit">Save book</button>
+            </div>
+          </form>`;
+        document.body.append(dialog);
+
+        const picker = $("[data-picker]", dialog);
+        let picked = [...book.genres];
+        const syncPicker = () => {
+          picker.querySelectorAll("[data-pick]").forEach((chip) => {
+            const on = picked.includes(chip.dataset.pick);
+            chip.setAttribute("aria-pressed", String(on));
+            chip.disabled = !on && picked.length >= MAX_GENRES;
+          });
+          $("[data-pick-note]", dialog).textContent = picked.length >= MAX_GENRES
+            ? `${MAX_GENRES} picked, the most a book can have`
+            : `pick up to ${MAX_GENRES}`;
+        };
+        picker.addEventListener("click", (event) => {
+          const chip = event.target.closest("[data-pick]");
+          if (!chip) return;
+          const name = chip.dataset.pick;
+          picked = picked.includes(name) ? picked.filter((g) => g !== name) : [...picked, name];
+          syncPicker();
+        });
+        syncPicker();
+
+        const read = (fid) => $(`#${fid}`, dialog).value.trim();
+        const split = (text) => text.split(",").map((s) => s.trim()).filter(Boolean);
+        dialog.addEventListener("close", () => {
+          const ok = dialog.returnValue === "ok";
+          const values = ok && {
+            title: read("b-title"),
+            subtitle: read("b-subtitle") || null,
+            authors: split(read("b-authors")),
+            isbn: read("b-isbn") || null,
+            genres: picked,
+            categories: split(read("b-categories")),
+            coverUrl: read("b-cover") || null,
+          };
+          dialog.remove();
+          resolve(values || null);
+        });
+        dialog.showModal();
+      });
+    }
+
+    booksPanel.addEventListener("click", async (event) => {
+      const row = event.target.closest("[data-book]");
+      if (!row) return;
+      const book = books.items.find((b) => b.id === row.dataset.book);
+      const path = `${base}/books/${encodeURIComponent(book.id)}`;
+
+      if (event.target.closest("[data-edit]")) {
+        const values = await editBookDialog(book);
+        if (!values) return;
+        let saved;
+        const ok = await runAction(null, async () => {
+          saved = await api(path, { method: "PATCH", body: values });
+        }, "Book saved");
+        if (!ok) return;
+        statsStale = true;
+        // Under a genre filter the book may not belong in the list any more
+        const g = genreSelect.value;
+        const fits = !g || (g === "untagged" ? !saved.genres.length : saved.genres.includes(g));
+        books.update(fits
+          ? books.items.map((b) => (b.id === book.id ? saved : b))
+          : books.items.filter((b) => b.id !== book.id));
+      } else if (event.target.closest("[data-remove]")) {
+        const button = event.target.closest("[data-remove]");
+        const confirmed = await confirmDialog({
+          title: "Remove book",
+          message: `<p>"${escapeHtml(book.title)}" and its ${plural(book.noOfCopies, "copy", "copies")}
+            leave ${escapeHtml(library.name)}. The library's book counts go down to match.</p>`,
+          confirmLabel: "Remove book",
+          danger: true,
+        });
+        if (!confirmed) return;
+        const ok = await runAction(button, () => api(path, { method: "DELETE" }), "Book removed");
+        if (!ok) return;
+        library.bookCount = Math.max(0, library.bookCount - book.noOfCopies);
+        library.uniqueCount = Math.max(0, library.uniqueCount - 1);
+        statsStale = true;
+        drawHead();
+        books.update(books.items.filter((b) => b.id !== book.id));
+      }
+    });
+
+    // ---------- Members ----------
+
+    function membersHtml(l) {
+      if (!l.members.length) return emptyHtml("group", "No members.");
+      return `<ul class="list">${l.members.map((m) => `
+        <li>
+          <a class="list-main" href="/admin/users.html#user=${encodeURIComponent(m.uid)}" style="color:inherit">${personHtml(m)}</a>
+          <span class="list-side">${ROLES[m.role]}</span>
+        </li>`).join("")}</ul>`;
+    }
+
+    // ---------- Loans ----------
+
+    const isOverdue = (l) => l.status === "lent" && l.dueOn && new Date(l.dueOn) < new Date();
+    const loansPanel = $("#panel-loans");
+
+    const loans = pagedList({
+      body: $("[data-body]", loansPanel),
+      more: $("[data-more]", loansPanel),
+      what: "loans",
+      async fetchPage(after) {
+        const page = await api(`${base}/loans${after ? `?after=${encodeURIComponent(after)}` : ""}`);
+        return { items: page.loans, nextCursor: page.nextCursor };
+      },
+      render(rows) {
+        if (!rows.length) return emptyHtml("swap_horiz", "No loans from this library yet.");
+        return `
+          <div class="table-wrap"><table class="table">
+            <thead><tr>
+              <th scope="col">Book</th>
+              <th scope="col">Borrower</th>
+              <th scope="col">Status</th>
+              <th scope="col" class="hide-narrow">Requested</th>
+              <th scope="col" class="hide-narrow">Due</th>
+              <th scope="col"><span class="sr-only">Actions</span></th>
+            </tr></thead>
+            <tbody>${rows.map((l) => `
+              <tr data-loan="${escapeHtml(l.id)}">
+                <td><div class="book-cell">${coverHtml(l.coverUrl, l.bookTitle)}
+                  <div class="person-text"><strong>${escapeHtml(l.bookTitle)}</strong></div></div></td>
+                <td>${l.borrowerId ? userLink(l.borrowerId, l.borrowerName || "Unknown") : `${escapeHtml(l.borrowerName)} <span class="hint">off the app</span>`}</td>
+                <td class="nowrap">${statusBadge(l.status)} ${isOverdue(l) ? '<span class="badge badge-error">Overdue</span>' : ""}</td>
+                <td class="nowrap hide-narrow muted">${escapeHtml(formatDate(l.requestedOn))}</td>
+                <td class="nowrap hide-narrow muted">${escapeHtml(formatDate(l.dueOn))}</td>
+                <td><div class="row-actions">${
+                  l.status === "lent"
+                    ? `<button class="btn btn-outline btn-xs" type="button" data-resolve="returned">Returned</button>
+                       <button class="btn btn-danger-outline btn-xs" type="button" data-resolve="lost">Lost</button>`
+                    : ["requested", "approved"].includes(l.status)
+                      ? `<button class="btn btn-outline btn-xs" type="button" data-resolve="cancelled">Cancel</button>`
+                      : ""}</div></td>
+              </tr>`).join("")}
+            </tbody>
+          </table></div>`;
+      },
+    });
+
+    const OUTCOME_TEXT = {
+      returned: ["Mark returned", "The copy goes back on the shelf, so it can be lent again."],
+      lost: ["Mark lost", "The copy leaves the library: one copy fewer, or the book is removed if it was the last one."],
+      cancelled: ["Cancel loan", "The request ends. No copy was handed over, so nothing changes on the shelf."],
+    };
+
+    loansPanel.addEventListener("click", async (event) => {
+      const button = event.target.closest("[data-resolve]");
+      if (!button) return;
+      const loanId = button.closest("[data-loan]").dataset.loan;
+      const loan = loans.items.find((l) => l.id === loanId);
+      const outcome = button.dataset.resolve;
+      const [label, text] = OUTCOME_TEXT[outcome];
+      const confirmed = await confirmDialog({
+        title: label,
+        message: `<p>"${escapeHtml(loan.bookTitle)}", borrowed by ${escapeHtml(loan.borrowerName || "someone")}.</p><p>${text}</p>`,
+        confirmLabel: label,
+        danger: outcome === "lost",
+      });
+      if (!confirmed) return;
+      const ok = await runAction(button,
+        () => api(`/loans/${encodeURIComponent(loanId)}/resolve`, { method: "POST", body: { outcome } }),
+        `Loan marked ${outcome}`);
+      if (!ok) return;
+      statsStale = true;
+      loans.update(loans.items.map((l) => (l.id === loanId ? { ...l, status: outcome } : l)));
+    });
+
+    // ---------- Manage: CSV ----------
+
+    // Same cap as the server; a bigger file gets turned away before upload
+    const IMPORT_MAX_BYTES = 2_000_000;
+
+    // Every column the import reads, with two filled-in rows to copy from
+    const SAMPLE_CSV = [
+      "title,subtitle,authors,isbn,genres,categories,publisher,publishedDate,pageCount,language,description,coverUrl,copies,visibility,acquisition",
+      'Pride and Prejudice,,Jane Austen,9780141439518,Classics;Romance,Fiction,Penguin Classics,2003-01-30,480,en,"A witty story of manners, money and marriage.",,2,public,Bought',
+      "The Hobbit,There and Back Again,J. R. R. Tolkien,9780547928227,Fantasy;Classics,Fiction;Adventure,Mariner Books,2012-09-18,300,en,,,1,private,Gift from Asha",
+    ].join("\r\n") + "\r\n";
+
+    function saveFile(name, text) {
+      const url = URL.createObjectURL(new Blob([text], { type: "text/csv;charset=utf-8" }));
+      const link = Object.assign(document.createElement("a"), { href: url, download: name });
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    /** Lists the bad rows of a rejected import. Resolves true to pick another file. */
+    function importProblemsDialog(err) {
+      return confirmDialog({
+        title: "Couldn't import",
+        message: `<p>${escapeHtml(err.message)}</p>
+          <ul class="hint" style="margin:8px 0 0;padding-left:18px">
+            ${err.data.details.map((line) => `<li>${escapeHtml(line)}</li>`).join("")}
+          </ul>`,
+        confirmLabel: "Choose another file",
+      });
+    }
+
+    const managePanel = $("#panel-manage");
+    const importBtn = $("[data-import]", managePanel);
+    const exportBtn = $("[data-export]", managePanel);
+    const fileInput = $("[data-import-file]", managePanel);
+
+    $("[data-sample]", managePanel).addEventListener("click",
+      () => saveFile("shelfsnap-books-sample.csv", SAMPLE_CSV));
+
+    exportBtn.addEventListener("click", () => runAction(exportBtn, async () => {
+      const file = await api(`${base}/books/export`);
+      saveFile(file.filename, file.csv);
+    }, "Books exported"));
+
+    importBtn.addEventListener("click", () => fileInput.click());
+
+    fileInput.addEventListener("change", async () => {
+      const file = fileInput.files[0];
+      // Cleared so picking the same file again still fires change
+      fileInput.value = "";
+      if (!file) return;
+      if (file.size > IMPORT_MAX_BYTES) {
+        toast("The file is too big. Split it into files of up to 400 books.", "error");
+        return;
+      }
+
+      const confirmed = await confirmDialog({
+        title: "Import books",
+        message: `<p>Add the books in <strong>${escapeHtml(file.name)}</strong> to
+          ${escapeHtml(library.name)}.</p><p>A book that's already in the library, or listed twice,
+          gets more copies instead of a second entry. Every row is checked first: if any has a
+          problem, nothing is imported.</p>`,
+        confirmLabel: "Import",
+      });
+      if (!confirmed) return;
+
+      importBtn.disabled = true;
+      try {
+        const result = await api(`${base}/books/import`, { method: "POST", body: { csv: await file.text() } });
+        const parts = [plural(result.added, "new book", "new books")];
+        if (result.topped) parts.push(`${plural(result.topped, "book", "books")} got more copies`);
+        toast(`Imported ${plural(result.rows, "row", "rows")}: ${parts.join(", ")}`);
+        library.bookCount += result.copies;
+        library.uniqueCount += result.added;
+        statsStale = true;
+        drawHead();
+        if (loaded.has("books")) books.reload();
+      } catch (err) {
+        if (!err.data?.details) toast(err.message, "error");
+        else if (await importProblemsDialog(err)) fileInput.click();
+      } finally {
+        importBtn.disabled = false;
+      }
+    });
+
+    // ---------- Manage: lock ----------
+
+    function lockActionHtml(l) {
+      const [title, text, label, cls] = l.adminLocked
+        ? ["Unlock", "The owner can change who sees this library again. It stays private until they do.",
+          "Unlock", "btn-outline"]
+        : ["Make private and lock", "Only members can see it, the web page goes offline, and the owner can't open it up again until you unlock it.",
+          "Make private", "btn-danger-outline"];
+      return `
+        <div class="action">
+          <div class="action-text"><strong>${title}</strong><span>${text}</span></div>
+          <button class="btn ${cls} btn-xs" type="button" data-lock="${l.adminLocked ? "off" : "on"}">${label}</button>
+        </div>`;
+    }
+
+    function drawLock() {
+      const slot = $("[data-lock-slot]");
+      slot.classList.toggle("actions-danger", !library.adminLocked);
+      slot.innerHTML = lockActionHtml(library);
+    }
+
+    $("[data-lock-slot]").addEventListener("click", async (event) => {
+      const button = event.target.closest("[data-lock]");
+      if (!button) return;
+      const locked = button.dataset.lock === "on";
+      const confirmed = await confirmDialog(locked
+        ? {
+          title: "Make private and lock",
+          message: `<p>${escapeHtml(library.name)} becomes private: only its members can see it, and its
+            web page stops working. Members keep everything.</p><p>The owner can't make it public or
+            unlisted again until an admin unlocks it.</p>`,
+          confirmLabel: "Make private",
+          danger: true,
+        }
+        : {
+          title: "Unlock library",
+          message: `<p>The owner of ${escapeHtml(library.name)} can choose who sees it again. It stays
+            private until they change it.</p>`,
+          confirmLabel: "Unlock",
+        });
+      if (!confirmed) return;
+      let state;
+      const ok = await runAction(button, async () => {
+        state = await api(`${base}/lock`, { method: "PUT", body: { locked } });
+      }, locked ? "Library made private and locked" : "Library unlocked");
+      if (!ok) return;
+      Object.assign(library, state);
+      drawHead();
+      drawLock();
+      $("[data-about]").innerHTML = aboutHtml(library);
+    });
+
+    // ---------- Tabs ----------
+
+    const tabs = [...document.querySelectorAll("[data-tab]")];
+    const loaded = new Set();
+
+    function showTab(name, { focus = false } = {}) {
+      history.replaceState(null, "", `${location.search}#${name}`);
+      tabs.forEach((tab) => {
+        const selected = tab.dataset.tab === name;
+        tab.setAttribute("aria-selected", String(selected));
+        tab.tabIndex = selected ? 0 : -1;
+        if (selected && focus) tab.focus();
+      });
+      TABS.forEach((key) => ($(`#panel-${key}`).hidden = key !== name));
+
+      if (name === "overview") {
+        if (statsStale) loadStats();
+        if (!loaded.has("overview")) loadNewest();
+      }
+      if (name === "books" && !loaded.has("books")) books.reload();
+      if (name === "loans" && !loaded.has("loans")) loans.reload();
+      loaded.add(name);
+    }
+
+    tabs.forEach((tab, i) => {
+      tab.addEventListener("click", () => showTab(tab.dataset.tab));
+      tab.addEventListener("keydown", (event) => {
+        const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
+        if (!step) return;
+        showTab(tabs[(i + step + tabs.length) % tabs.length].dataset.tab, { focus: true });
+      });
+    });
+
+    // ---------- Start ----------
+
+    if (!id) {
+      $("[data-head]").innerHTML = emptyHtml("shelves", "No library picked. Go back and open one from the list.");
+    } else {
+      $("[data-head]").innerHTML = loadingHtml("Loading library…");
+      try {
+        library = await api(base);
+        drawHead();
+        $("[data-stats]").innerHTML = statsHtml(null);
+        $("[data-about]").innerHTML = aboutHtml(library);
+        $("[data-members]").innerHTML = membersHtml(library);
+        drawLock();
+        $("[data-tabs]").hidden = false;
+        const start = location.hash.slice(1);
+        showTab(TABS.includes(start) ? start : "overview");
+      } catch (err) {
+        $("[data-head]").innerHTML = loadErrorHtml(err, "this library");
+      }
+    }
+  </script>
+</body>
+</html>
