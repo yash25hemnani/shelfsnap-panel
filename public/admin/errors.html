@@ -37,6 +37,7 @@
               <button class="chip" type="button" data-route="" aria-pressed="true">All</button>
               <button class="chip" type="button" data-route="scan" aria-pressed="false">Scan</button>
               <button class="chip" type="button" data-route="discover" aria-pressed="false">Discover</button>
+              <button class="chip" type="button" data-route="genres" aria-pressed="false">Genres</button>
               <button class="chip" type="button" data-route="search" aria-pressed="false">Search</button>
               <button class="chip" type="button" data-route="isbn" aria-pressed="false">ISBN</button>
             </div>
@@ -69,7 +70,7 @@
       upstream_failed: "Open Library down",
     };
 
-    const ROUTE_LABELS = { scan: "Scan", discover: "Discover", search: "Search", isbn: "ISBN" };
+    const ROUTE_LABELS = { scan: "Scan", discover: "Discover", genres: "Genres", search: "Search", isbn: "ISBN" };
 
     let route = "";
     let cursor = null;

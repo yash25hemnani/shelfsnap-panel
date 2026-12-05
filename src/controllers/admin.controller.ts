@@ -85,7 +85,7 @@ interface AdminLogEntry {
   createdAt: string | null;
 }
 
-const ERROR_ROUTES = ["scan", "discover", "search", "isbn"] as const;
+const ERROR_ROUTES = ["scan", "discover", "genres", "search", "isbn"] as const;
 const ERROR_PAGE_SIZE = 20;
 const MAX_TREND_DAYS = 90;
 const AUDIT_TARGET_TYPES = [
