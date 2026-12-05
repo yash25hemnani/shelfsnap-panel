@@ -28,8 +28,8 @@ export interface CatalogBook {
 export interface Catalog {
   handle: string;
   library: CatalogLibrary;
-  // The genre the page is narrowed to, as an enum name; null for all books
-  genre: string | null;
+  // Ticked genres as enum names, in the app's order; empty for all books
+  genres: string[];
   books: CatalogBook[];
   // ID of the last book shown when there are more; null on the last page
   nextCursor: string | null;

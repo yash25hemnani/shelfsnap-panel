@@ -126,21 +126,23 @@ async function openLibrary(
 }
 
 // One page of a public or unlisted library's public books, newest first,
-// or null when the handle doesn't point at one. [genre] is an enum name the
-// controller has checked; it narrows the page to that genre.
+// or null when the handle doesn't point at one. [genres] are enum names the
+// controller has checked; the page shows books in any of them.
 export async function getCatalog(
   handle: string,
   after: string | null,
-  genre: string | null = null,
+  genres: string[] = [],
 ): Promise<Catalog | null> {
   const found = await openLibrary(handle);
   if (!found) return null;
   const { ref: libraryRef, data: library } = found;
 
-  // Without a genre it's the same query and index the app uses for
-  // non-members; with one it needs the genres + visibility + addedAt index
+  // Without genres it's the same query and index the app uses for
+  // non-members. With them it needs the genres + visibility + addedAt
+  // index, which array-contains-any shares with array-contains.
   let query = libraryRef.collection("books").where("visibility", "==", "public");
-  if (genre) query = query.where("genres", "array-contains", genre);
+  if (genres.length === 1) query = query.where("genres", "array-contains", genres[0]);
+  else if (genres.length > 1) query = query.where("genres", "array-contains-any", genres);
   query = query.orderBy("addedAt", "desc").limit(CATALOG_PAGE_SIZE + 1);
 
   if (after) {
@@ -166,7 +168,7 @@ export async function getCatalog(
       banner,
       unlisted: library.access === "unlisted",
     },
-    genre,
+    genres,
     books: docs.map((doc) => toBook(doc.id, doc.data())),
     nextCursor: hasMore ? docs[docs.length - 1].id : null,
   };
@@ -176,12 +178,12 @@ export async function getCatalog(
 // or null when the handle doesn't point at an open library. Same query and
 // index as the app's search for non-members: the longest word goes to
 // Firestore, the other words are checked against each book's tokens.
-// Firestore allows one array-contains per query, so [genre] is checked
+// Firestore allows one array filter per query, so [genres] are checked
 // here too rather than in the query.
 export async function searchCatalog(
   handle: string,
   query: string,
-  genre: string | null = null,
+  genres: string[] = [],
 ): Promise<CatalogSearch | null> {
   const found = await openLibrary(handle);
   if (!found) return null;
@@ -201,7 +203,8 @@ export async function searchCatalog(
     .filter((doc) => {
       const data = doc.data();
       const tokens = new Set(strList(data.searchTokens));
-      const inGenre = !genre || validGenreNames(data.genres).includes(genre);
+      const inGenre =
+        !genres.length || validGenreNames(data.genres).some((g) => genres.includes(g));
       return inGenre && words.every((w) => tokens.has(w));
     })
     .map((doc) => toBook(doc.id, doc.data()));

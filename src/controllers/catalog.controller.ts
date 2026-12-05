@@ -13,6 +13,7 @@ import {
   getCatalogGenres,
   searchCatalog,
 } from "../services/catalog.service";
+import { GENRES } from "../constants/genres.constants";
 import { isGenreName } from "../utils/genres";
 import {
   renderBookItems,
@@ -44,26 +45,30 @@ export function setPageHeaders(res: Response, nonce: string, cache: string) {
   });
 }
 
-// The ?genre= value: null when absent, undefined when it isn't one of the
-// app's genres
-function genreQuery(req: Request): string | null | undefined {
-  const value = req.query.genre;
-  if (value === undefined || value === "") return null;
-  return typeof value === "string" && isGenreName(value) ? value : undefined;
+const GENRE_ORDER = Object.values(GENRES);
+
+// The ?genre= values (the key repeats for each ticked genre) in the app's
+// order: empty when absent, undefined when one isn't one of the app's genres
+function genreQuery(req: Request): string[] | undefined {
+  const raw = req.query.genre;
+  if (raw === undefined) return [];
+  const values = (Array.isArray(raw) ? raw : [raw]).filter((v) => v !== "");
+  const valid = values.every((v) => typeof v === "string" && isGenreName(v));
+  return valid ? GENRE_ORDER.filter((name) => values.includes(name)) : undefined;
 }
 
 // Web catalog for a public or unlisted library:
-// GET /lib/:handle?genre=<enum name>&after=<bookId>. No login. Vercel's CDN
-// caches each page, so busy pages stay cheap.
+// GET /lib/:handle?genre=<enum name>&genre=...&after=<bookId>. No login.
+// Vercel's CDN caches each page, so busy pages stay cheap.
 export async function getCatalogPage(req: Request, res: Response) {
   const nonce = randomBytes(16).toString("base64");
   const raw = String(req.params.handle ?? "");
   const handle = raw.toLowerCase();
   const after = typeof req.query.after === "string" ? req.query.after : null;
-  const genre = genreQuery(req);
+  const genres = genreQuery(req);
 
   // Handles are lowercase; send mixed-case links to the one real address,
-  // keeping the genre, page and search
+  // keeping the genres, page and search
   if (raw !== handle && HANDLE_PATTERN.test(handle)) {
     const at = req.originalUrl.indexOf("?");
     return res.redirect(301, `/lib/${handle}${at >= 0 ? req.originalUrl.slice(at) : ""}`);
@@ -73,14 +78,14 @@ export async function getCatalogPage(req: Request, res: Response) {
   if (
     !HANDLE_PATTERN.test(handle) ||
     (after && !BOOK_ID_PATTERN.test(after)) ||
-    genre === undefined
+    genres === undefined
   ) {
     setPageHeaders(res, nonce, shortCache);
     return res.status(404).send(renderNotFound(nonce));
   }
 
   try {
-    const catalog = await getCatalog(handle, after, genre);
+    const catalog = await getCatalog(handle, after, genres);
     if (!catalog) {
       setPageHeaders(res, nonce, shortCache);
       return res.status(404).send(renderNotFound(nonce));
@@ -102,23 +107,23 @@ export async function getCatalogPage(req: Request, res: Response) {
 }
 
 // Whole-library search for the catalog's search box:
-// GET /lib/:handle/search?q=<words>&genre=<enum name>. Returns the matching
+// GET /lib/:handle/search?q=<words>&genre=<enum name>&genre=... Returns the matching
 // books as grid items, built and escaped by the same view as the page. The
 // CDN caches each query, and the page sends the words cleaned up so repeats
 // share a cache entry.
 export async function getCatalogSearch(req: Request, res: Response) {
   const handle = String(req.params.handle ?? "").toLowerCase();
   const query = typeof req.query.q === "string" ? req.query.q : "";
-  const genre = genreQuery(req);
+  const genres = genreQuery(req);
   res.set({ "X-Content-Type-Options": "nosniff", "X-Robots-Tag": "noindex" });
 
-  if (!HANDLE_PATTERN.test(handle) || genre === undefined) {
+  if (!HANDLE_PATTERN.test(handle) || genres === undefined) {
     res.set("Cache-Control", "public, max-age=0, s-maxage=60");
     return res.status(404).json({ error: "not_found" });
   }
 
   try {
-    const found = await searchCatalog(handle, query, genre);
+    const found = await searchCatalog(handle, query, genres);
     if (!found) {
       res.set("Cache-Control", "public, max-age=0, s-maxage=60");
       return res.status(404).json({ error: "not_found" });
