@@ -3,6 +3,8 @@ import {
   MODEL_NAME,
   GEMINI_MODEL_NAME,
   SYSTEM_PROMPT,
+  TEXT_MODEL_NAME,
+  TEXT_FALLBACK_MODEL_NAME,
 } from "../constants/books.constants";
 import { logger } from "../utils/logger";
 
@@ -13,6 +15,15 @@ export interface VisionInput {
   // Defaults to SYSTEM_PROMPT (the /identify-books schema)
   systemPrompt?: string;
 }
+
+/** A text-only call, such as genre tagging. */
+export interface TextInput {
+  prompt: string;
+  systemPrompt: string;
+}
+
+// What callGroq takes: a photo is optional
+type ModelInput = TextInput | VisionInput;
 
 export interface TokenUsage {
   promptTokens: number;
@@ -41,7 +52,7 @@ interface GeminiResponse {
   };
 }
 
-/** Thrown when Groq is rate limited and Gemini can't take over. */
+/** Thrown when neither Groq nor Gemini can answer. */
 export class ModelsUnavailableError extends Error {
   constructor() {
     super("Models not available");
@@ -53,6 +64,9 @@ const GEMINI_URL = `https://generativelanguage.googleapis.com/v1beta/models/${GE
 
 // Gemini can hang under load; give up before the app's 60 s timeout.
 const GEMINI_TIMEOUT_MS = 30_000;
+
+// Genre tags take about a second; two tries fit inside the app's 30 s wait
+const TEXT_TIMEOUT_MS = 12_000;
 
 const GROQ_API_KEY = process.env.GROQ_API_KEY;
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
@@ -84,35 +98,47 @@ function shouldFallBack(err: unknown) {
   );
 }
 
-async function callGroq({
-  prompt,
-  image,
-  imageMimeType,
-  systemPrompt = SYSTEM_PROMPT,
-}: VisionInput): Promise<ModelReply> {
+async function callGroq(
+  input: ModelInput,
+  model = MODEL_NAME,
+): Promise<ModelReply> {
+  const { prompt, systemPrompt = SYSTEM_PROMPT } = input;
+  const isText = !("image" in input);
+  // A stuck text model times out as a connection error, so the next model
+  // gets a turn well inside the app's wait
+  const requestOptions = isText ? { timeout: TEXT_TIMEOUT_MS } : undefined;
   const completion = await groq.chat.completions.create({
-    model: MODEL_NAME,
+    model,
+    // Text calls run on gpt-oss, which thinks before answering; genre tags
+    // don't need much of it
+    ...(isText && { reasoning_effort: "low" as const }),
     messages: [
       { role: "system", content: systemPrompt },
       {
         role: "user",
-        content: [
-          { type: "text", text: prompt },
-          {
-            type: "image_url",
-            image_url: { url: `data:${imageMimeType};base64,${image}` },
-          },
-        ],
+        content:
+          "image" in input
+            ? [
+                { type: "text", text: prompt },
+                {
+                  type: "image_url",
+                  image_url: {
+                    url: `data:${input.imageMimeType};base64,${input.image}`,
+                  },
+                },
+              ]
+            : prompt,
       },
     ],
     response_format: { type: "json_object" },
-  });
+  }, requestOptions);
 
   // Groq's limit is per-minute tokens, so log what each scan costs
   const usage = completion.usage;
   logger.info(
     {
       provider: "groq",
+      model,
       promptTokens: usage?.prompt_tokens,
       completionTokens: usage?.completion_tokens,
       totalTokens: usage?.total_tokens,
@@ -217,4 +243,23 @@ export async function identifySpines(input: VisionInput): Promise<VisionResult> 
     logger.error({ err }, "Gemini fallback failed");
     throw new ModelsUnavailableError();
   }
+}
+
+/**
+ * A text-only JSON reply, for genre tagging. Runs on Groq's text models,
+ * which have their own rate limits, so it never eats into the scan model's
+ * tokens; Gemini is left alone too, since its quota is the scans' fallback.
+ * Tries TEXT_MODEL_NAME, then TEXT_FALLBACK_MODEL_NAME. Throws
+ * ModelsUnavailableError if both are out; other errors are rethrown.
+ */
+export async function completeText(input: TextInput): Promise<VisionResult> {
+  for (const model of [TEXT_MODEL_NAME, TEXT_FALLBACK_MODEL_NAME]) {
+    try {
+      return { provider: "groq", ...(await callGroq(input, model)) };
+    } catch (err) {
+      if (!shouldFallBack(err)) throw err;
+      logger.warn({ err, model }, "Groq text model unavailable");
+    }
+  }
+  throw new ModelsUnavailableError();
 }

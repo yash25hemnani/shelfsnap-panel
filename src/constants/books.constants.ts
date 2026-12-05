@@ -4,6 +4,12 @@ export const MODEL_NAME = 'qwen/qwen3.8-27b';
 // Fallback vision model, used when Groq's rate limit is hit.
 export const GEMINI_MODEL_NAME = 'gemini-3.8-flash';
 
+// Text-only calls (genre tagging). Groq limits each model separately, so
+// these never eat into the scan model's tokens, and Gemini's small quota
+// stays free for the scan fallback.
+export const TEXT_MODEL_NAME = 'openai/gpt-oss-120b';
+export const TEXT_FALLBACK_MODEL_NAME = 'openai/gpt-oss-20b';
+
 export const MAX_BLOCKS = 200;
 
 // Bounds for the user-typed search-books query.
