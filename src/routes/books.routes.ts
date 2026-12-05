@@ -6,6 +6,7 @@ import {
   searchBooks,
 } from '../controllers/books.controller';
 import { discoverBooks } from '../controllers/discover.controller';
+import { tagBookGenres } from '../controllers/tag-genres.controller';
 import { getWikipediaBook } from '../controllers/wikipedia.controller';
 import { verifyFirebaseToken } from '../middleware/auth.middleware';
 
@@ -16,6 +17,7 @@ router.use(verifyFirebaseToken);
 router.get('/wrapper-health', getHealth);
 router.post('/identify-books', identifyBooks);
 router.post('/discover', discoverBooks);
+router.post('/tag-genres', tagBookGenres);
 router.get('/search-books', searchBooks);
 router.get('/isbn-search', searchBookByIsbn);
 router.get('/wikipedia-book', getWikipediaBook);

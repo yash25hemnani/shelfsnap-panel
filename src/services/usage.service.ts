@@ -4,8 +4,9 @@ import { logger } from "../utils/logger";
 import type { TokenUsage } from "./vision.service";
 
 // scan = /identify-books, discover = /discover (both call a model),
+// genres = /tag-genres (calls a model unless every book was cached),
 // search = /search-books, isbn = /isbn-search
-export type UsageRoute = "scan" | "discover" | "search" | "isbn";
+export type UsageRoute = "scan" | "discover" | "genres" | "search" | "isbn";
 
 export interface ModelCall {
   provider: "groq" | "gemini";

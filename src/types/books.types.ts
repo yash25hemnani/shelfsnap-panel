@@ -62,6 +62,18 @@ export interface DiscoveredBook extends ScoredBook {
   genres: string[];
 }
 
+/**
+ * A book sent to /tag-genres. [key] is the app's readingKey (same book in
+ * any edition), used for the shared genre cache; null skips the cache.
+ */
+export interface GenreTagBook {
+  key: string | null;
+  title: string;
+  authors: string[];
+  description: string | null;
+  categories: string[];
+}
+
 /** A book's English Wikipedia page: intro text plus infobox facts. */
 export interface WikiBook {
   title: string;

@@ -1,8 +1,8 @@
-import { IdentifyBooksRequestBody } from "../types/books.types";
+import { GenreTagBook, IdentifyBooksRequestBody } from "../types/books.types";
 import {
   GENRE_LABELS,
   MAX_GENRES_PER_BOOK,
-} from "../constants/discover.constants";
+} from "../constants/genres.constants";
 
 // The photo is the primary source; on-device OCR blocks ride along as hints
 // since they're cheap and sometimes catch small text the model misreads.
@@ -66,4 +66,30 @@ Base the genres on what you know about the book itself, not on how the
 spine looks. If you don't know the book well enough, use an empty array.
 
 ${hints}`;
+}
+
+// Text only: the books are already known, so this is the cheap call.
+// Each book is numbered so the reply can point back at it by index.
+export function buildTagGenresPrompt(books: GenreTagBook[]): string {
+  const lines = books.map((b, index) =>
+    JSON.stringify({
+      index,
+      title: b.title,
+      authors: b.authors,
+      categories: b.categories,
+      description: b.description,
+    }),
+  );
+
+  return `Tag each book below with up to ${MAX_GENRES_PER_BOOK} genres that best
+describe it, using only these exact names:
+${GENRE_LABELS.join(", ")}
+
+Base the genres on what you know about the book itself. The categories and
+description are hints and may be missing or vague. If you don't know a book
+well enough, give it an empty array rather than guessing. Return one entry
+per book, with the same index.
+
+BOOKS (one JSON object per line):
+${lines.join("\n")}`;
 }
