@@ -10,11 +10,11 @@ import {
 const SHOT = (name: string) => `/site/about/${name}.webp`;
 // Real counts, updated by hand; screen readers hear when they were taken
 const STATS = [
-  { value: "17", label: "readers", icon: "reader" },
+  { value: "30", label: "readers", icon: "reader" },
   { value: "8", label: "libraries", icon: "library" },
-  { value: "1,000+", label: "books", icon: "stack" },
+  { value: "2,600+", label: "books", icon: "stack" },
 ];
-const STATS_AS_OF = "November 2026";
+const STATS_AS_OF = "December 2026";
 
 const SHOT_W = 720;
 const SHOT_H = 1419;
@@ -381,6 +381,8 @@ export function renderAbout(nonce: string): string {
 <meta property="og:title" content="${title}">
 <meta property="og:description" content="${description}">
 <meta name="theme-color" content="#15291E">
+<link rel="icon" href="/site/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/site/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700&family=DM+Sans:opsz,wght@9..40,400;9..40,600&display=swap">
