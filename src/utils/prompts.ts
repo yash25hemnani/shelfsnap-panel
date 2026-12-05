@@ -86,8 +86,9 @@ describe it, using only these exact names:
 ${GENRE_LABELS.join(", ")}
 
 Base the genres on what you know about the book itself. The categories and
-description are hints and may be missing or vague. If you don't know a book
-well enough, give it an empty array rather than guessing. Return one entry
+description are hints and may be missing or vague. Children is for books
+written for readers under about 12; Young Adult is for teen readers. If you
+don't know a book well enough, give it an empty array rather than guessing. Return one entry
 per book, with the same index.
 
 BOOKS (one JSON object per line):

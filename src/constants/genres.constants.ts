@@ -13,6 +13,7 @@ export const GENRES: Record<string, string> = {
   'Literary Fiction': 'literaryFiction',
   'Classics': 'classics',
   'Young Adult': 'youngAdult',
+  'Children': 'children',
   'LGBTQ+': 'lgbtq',
   'Erotica': 'erotica',
   'Smut': 'smut',

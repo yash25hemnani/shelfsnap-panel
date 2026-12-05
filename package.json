@@ -8,6 +8,7 @@
     "start": "node dist/src/server.js",
     "dev": "nodemon",
     "grant-admin": "ts-node scripts/grant-admin.ts",
+    "backfill-genres": "ts-node scripts/backfill-genres.ts",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "keywords": [],
