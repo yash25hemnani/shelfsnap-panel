@@ -5,12 +5,9 @@ import {
   MAX_IMAGE_BASE64_LENGTH,
   STRONG_MATCH_THRESHOLD,
 } from "../constants/books.constants";
-import {
-  DISCOVER_SYSTEM_PROMPT,
-  GENRES,
-  MAX_GENRES_PER_BOOK,
-} from "../constants/discover.constants";
+import { DISCOVER_SYSTEM_PROMPT } from "../constants/discover.constants";
 import { logger } from "../utils/logger";
+import { toGenreNames } from "../utils/genres";
 import { buildDiscoverPrompt } from "../utils/prompts";
 import { searchWithRetryLadder } from "../services/google-books.service";
 import { scoreAndRank } from "../services/match-scoring.service";
@@ -26,11 +23,6 @@ import {
   ScoredBook,
 } from "../types/books.types";
 
-// Case-insensitive label -> app Genre enum name
-const GENRE_BY_LABEL = new Map(
-  Object.entries(GENRES).map(([label, name]) => [label.toLowerCase(), name]),
-);
-
 /**
  * True if [value] has a string title and author. genres isn't checked here;
  * a missing or bad genres value just becomes [] in toGenreNames.
@@ -42,19 +34,6 @@ function isValidGuess(value: unknown): value is DiscoverSpineGuess {
     typeof (value as DiscoverSpineGuess).title === "string" &&
     typeof (value as DiscoverSpineGuess).author === "string"
   );
-}
-
-/**
- * Keeps only labels from the fixed list, as enum names, deduped and capped.
- * The schema asks for this, but JSON mode doesn't enforce it.
- */
-function toGenreNames(raw: unknown): string[] {
-  if (!Array.isArray(raw)) return [];
-  const names = raw
-    .filter((g): g is string => typeof g === "string")
-    .map((g) => GENRE_BY_LABEL.get(g.trim().toLowerCase()))
-    .filter((name): name is string => name !== undefined);
-  return [...new Set(names)].slice(0, MAX_GENRES_PER_BOOK);
 }
 
 /**
