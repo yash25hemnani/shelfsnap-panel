@@ -13,11 +13,14 @@ import {
   SEARCH_TOKEN_MAX,
   SEARCH_TOKEN_MIN,
 } from "../constants/catalog.constants";
+import { GENRES } from "../constants/genres.constants";
 import type {
   Catalog,
   CatalogBook,
+  CatalogGenres,
   CatalogSearch,
 } from "../types/catalog.types";
+import { genreLabel, validGenreNames } from "../utils/genres";
 
 const db = getFirestore(firebaseApp);
 
@@ -85,6 +88,7 @@ function toBook(id: string, data: DocumentData): CatalogBook {
         : null,
     language: languageName(data.language),
     isbn: str(data.isbn),
+    genres: validGenreNames(data.genres),
   };
 }
 
@@ -121,22 +125,23 @@ async function openLibrary(
   return { ref, data };
 }
 
-// One page of a public or unlisted library's public books, or null when
-// the handle doesn't point at one
+// One page of a public or unlisted library's public books, newest first,
+// or null when the handle doesn't point at one. [genre] is an enum name the
+// controller has checked; it narrows the page to that genre.
 export async function getCatalog(
   handle: string,
   after: string | null,
+  genre: string | null = null,
 ): Promise<Catalog | null> {
   const found = await openLibrary(handle);
   if (!found) return null;
   const { ref: libraryRef, data: library } = found;
 
-  // Same query and index the app uses for non-members
-  let query = libraryRef
-    .collection("books")
-    .where("visibility", "==", "public")
-    .orderBy("addedAt", "desc")
-    .limit(CATALOG_PAGE_SIZE + 1);
+  // Without a genre it's the same query and index the app uses for
+  // non-members; with one it needs the genres + visibility + addedAt index
+  let query = libraryRef.collection("books").where("visibility", "==", "public");
+  if (genre) query = query.where("genres", "array-contains", genre);
+  query = query.orderBy("addedAt", "desc").limit(CATALOG_PAGE_SIZE + 1);
 
   if (after) {
     const cursor = await libraryRef.collection("books").doc(after).get();
@@ -161,6 +166,7 @@ export async function getCatalog(
       banner,
       unlisted: library.access === "unlisted",
     },
+    genre,
     books: docs.map((doc) => toBook(doc.id, doc.data())),
     nextCursor: hasMore ? docs[docs.length - 1].id : null,
   };
@@ -170,9 +176,12 @@ export async function getCatalog(
 // or null when the handle doesn't point at an open library. Same query and
 // index as the app's search for non-members: the longest word goes to
 // Firestore, the other words are checked against each book's tokens.
+// Firestore allows one array-contains per query, so [genre] is checked
+// here too rather than in the query.
 export async function searchCatalog(
   handle: string,
   query: string,
+  genre: string | null = null,
 ): Promise<CatalogSearch | null> {
   const found = await openLibrary(handle);
   if (!found) return null;
@@ -190,10 +199,39 @@ export async function searchCatalog(
 
   const books = snapshot.docs
     .filter((doc) => {
-      const tokens = new Set(strList(doc.data().searchTokens));
-      return words.every((w) => tokens.has(w));
+      const data = doc.data();
+      const tokens = new Set(strList(data.searchTokens));
+      const inGenre = !genre || validGenreNames(data.genres).includes(genre);
+      return inGenre && words.every((w) => tokens.has(w));
     })
     .map((doc) => toBook(doc.id, doc.data()));
 
   return { books, capped: snapshot.docs.length === SEARCH_LIMIT };
+}
+
+// Public books in all and in each genre, for the genre shelf, or null when
+// the handle doesn't point at an open library. Count queries cost about one
+// read per thousand books each, and run on the single-field indexes.
+export async function getCatalogGenres(
+  handle: string,
+): Promise<CatalogGenres | null> {
+  const found = await openLibrary(handle);
+  if (!found) return null;
+
+  const books = found.ref.collection("books").where("visibility", "==", "public");
+  const names = Object.values(GENRES);
+  const [total, counts] = await Promise.all([
+    books.count().get(),
+    Promise.all(
+      names.map((name) => books.where("genres", "array-contains", name).count().get()),
+    ),
+  ]);
+
+  return {
+    total: total.data().count,
+    genres: names
+      .map((name, i) => ({ name, label: genreLabel(name), count: counts[i].data().count }))
+      .filter((g) => g.count > 0)
+      .sort((a, b) => b.count - a.count),
+  };
 }

@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { getAboutPage } from "../controllers/about.controller";
 import {
+  getCatalogGenreCounts,
   getCatalogPage,
   getCatalogSearch,
 } from "../controllers/catalog.controller";
@@ -14,5 +15,6 @@ router.get("/", getAboutPage);
 router.get("/about", (_req, res) => res.redirect(301, "/"));
 router.get("/lib/:handle", getCatalogPage);
 router.get("/lib/:handle/search", getCatalogSearch);
+router.get("/lib/:handle/genres", getCatalogGenreCounts);
 
 export default router;

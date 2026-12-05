@@ -6,11 +6,13 @@ import {
   AUTHOR_LINKEDIN,
   AUTHOR_NAME,
   BANNERS,
+  SEARCH_QUERY_MAX,
   SEARCH_TOKEN_MAX,
   SEARCH_TOKEN_MIN,
   APP_REPO_URL,
 } from "../constants/catalog.constants";
 import type { Catalog, CatalogBook } from "../types/catalog.types";
+import { genreLabel } from "../utils/genres";
 
 // Everything from Firestore goes through this before it reaches the page
 function esc(value: string): string {
@@ -43,7 +45,7 @@ const STYLES = `
 :root {
   --primary: #2F6B4F; --primary-dark: #1F4A36;
   --bg: #FFFFFF; --muted: #F4F4F3; --text: #1B2B22; --text-2: #5F6F66;
-  --hint: #9AA8A0; --border: #E4E6E5;
+  --hint: #9AA8A0; --border: #E4E6E5; --ledge: #CDD3D0;
 }
 * { box-sizing: border-box; }
 body {
@@ -79,6 +81,43 @@ a:focus-visible, input:focus-visible { outline: 2px solid var(--primary); outlin
   border: 1px solid var(--border); border-radius: 16px; background: var(--bg);
 }
 .bar .count { color: var(--text-2); font-size: 14px; }
+/* Genres stand on a ledge like spines, taller for bigger genres. Each row
+   is 80px with a 12px gap, and the background draws a ledge under each row. */
+.shelf { margin: 12px 0 8px; }
+.shelf ul {
+  list-style: none; margin: 0; padding: 0; position: relative;
+  display: flex; flex-wrap: wrap; gap: 12px 6px; min-height: 80px;
+  background: repeating-linear-gradient(to bottom, transparent 0 78px, var(--ledge) 78px 80px, transparent 80px 92px);
+}
+.shelf li { height: 80px; padding-bottom: 2px; display: flex; align-items: flex-end; }
+.spine {
+  display: flex; flex-direction: column; gap: 2px; min-width: 64px; height: 56px;
+  padding: 10px 14px 0; border: 1px solid var(--border); border-bottom: 0;
+  border-radius: 8px 8px 0 0; background: var(--bg); color: var(--text);
+  text-decoration: none; white-space: nowrap;
+}
+.spine[data-size="2"] { height: 66px; }
+.spine[data-size="3"] { height: 76px; }
+.spine-name { font-size: 14px; font-weight: 600; line-height: 1.2; }
+.spine-count { font-size: 12px; line-height: 1.2; color: var(--text-2); }
+.spine:hover { border-color: var(--primary); }
+.spine:hover .spine-name { color: var(--primary-dark); }
+.spine[aria-current="page"] { background: var(--primary-dark); border-color: var(--primary-dark); color: #fff; }
+.spine[aria-current="page"] .spine-name { color: #fff; }
+.spine[aria-current="page"] .spine-count { color: rgba(255,255,255,.78); }
+.spine:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+@media (max-width: 599px) {
+  /* One shelf that scrolls sideways, fading out at the right edge */
+  .shelf { margin-inline: -16px; }
+  .shelf ul {
+    flex-wrap: nowrap; overflow-x: auto; padding: 0 40px 0 16px; scrollbar-width: none;
+    background: linear-gradient(to top, var(--ledge) 2px, transparent 2px);
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent);
+    mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent);
+  }
+  .shelf ul::-webkit-scrollbar { display: none; }
+  .shelf li { flex: none; }
+}
 .grid {
   list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 20px 16px;
   grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
@@ -127,6 +166,12 @@ a:focus-visible, input:focus-visible { outline: 2px solid var(--primary); outlin
 .detail-head h2 { margin: 0; font-size: 24px; line-height: 1.2; letter-spacing: -0.01em; }
 .detail-head .subtitle { margin: 6px 0 0; font-size: 16px; color: var(--text-2); }
 .detail-head .authors { margin: 10px 0 0; font-weight: 600; }
+.genre-links { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 0; padding: 0; list-style: none; }
+.genre-links a {
+  display: inline-block; padding: 5px 12px; border: 1px solid var(--border); border-radius: 8px;
+  font-size: 14px; font-weight: 600; color: var(--text); text-decoration: none;
+}
+.genre-links a:hover { border-color: var(--primary); color: var(--primary-dark); }
 .detail-more { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 20px; }
 .facts {
   margin: 0; padding: 16px 18px; border: 1px solid var(--border); border-radius: 16px;
@@ -163,6 +208,7 @@ a:focus-visible, input:focus-visible { outline: 2px solid var(--primary); outlin
 .shelf-empty .icon { width: 36px; height: 36px; color: var(--primary); stroke-width: 1.5; }
 .shelf-empty h2 { margin: 12px 0 0; font-size: 18px; font-weight: 600; color: var(--text); }
 .shelf-empty p { margin: 6px auto 0; max-width: 44ch; color: var(--text-2); font-size: 15px; }
+.shelf-empty .button { margin-top: 16px; }
 .more { display: flex; justify-content: center; padding: 32px 0 8px; }
 .button {
   display: inline-flex; align-items: center; gap: 8px; padding: 12px 22px; border-radius: 16px; font-weight: 600;
@@ -258,9 +304,14 @@ function searchable(text: string): string {
   return text.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
 }
 
+function genreHref(handle: string, genre: string | null): string {
+  return `/lib/${esc(handle)}${genre ? `?genre=${esc(genre)}` : ""}`;
+}
+
 // What the panel shows when a book is tapped. It sits in a <template>
-// next to the book, so opening it costs no requests.
-function bookDetail(book: CatalogBook): string {
+// next to the book, so opening it costs no requests. Its genres link to
+// their shelf; Google's categories stay plain text.
+function bookDetail(book: CatalogBook, handle: string): string {
   const facts: [string, string | null][] = [
     ["Published", book.publishedDate],
     ["Publisher", book.publisher],
@@ -281,6 +332,11 @@ function bookDetail(book: CatalogBook): string {
         .map((p) => `<p>${esc(p)}</p>`)
         .join("")}</div>`
     : "";
+  const genres = book.genres.length
+    ? `<ul class="genre-links" aria-label="Genres">${book.genres
+        .map((g) => `<li><a href="${genreHref(handle, g)}">${esc(genreLabel(g))}</a></li>`)
+        .join("")}</ul>`
+    : "";
 
   return `<div class="detail">
   <div class="cover">${cover(book, false)}</div>
@@ -288,12 +344,13 @@ function bookDetail(book: CatalogBook): string {
     <h2 id="panel-title">${esc(book.title)}</h2>
     ${book.subtitle ? `<p class="subtitle">${esc(book.subtitle)}</p>` : ""}
     ${book.authors.length ? `<p class="authors">${esc(book.authors.join(", "))}</p>` : ""}
+    ${genres}
   </div>
   ${factList || chips || blurb ? `<div class="detail-more">${factList}${chips}${blurb}</div>` : ""}
 </div>`;
 }
 
-function bookItem(book: CatalogBook): string {
+function bookItem(book: CatalogBook, handle: string): string {
   const authors = book.authors.join(", ");
   const year = book.publishedDate?.slice(0, 4);
   const search = searchable(`${book.title} ${book.subtitle ?? ""} ${authors}`);
@@ -304,35 +361,60 @@ function bookItem(book: CatalogBook): string {
     <span class="title clamp">${esc(book.title)}</span>
     ${authors ? `<span class="meta clamp">${esc(authors)}${year ? ` · ${esc(year)}` : ""}</span>` : ""}
   </button>
-  <template>${bookDetail(book)}</template>
+  <template>${bookDetail(book, handle)}</template>
 </li>`;
 }
 
 // Grid items for the whole-library search; the page's script puts them in
 // place of the loaded books
-export function renderBookItems(books: CatalogBook[]): string {
-  return books.map(bookItem).join("");
+export function renderBookItems(books: CatalogBook[], handle: string): string {
+  return books.map((book) => bookItem(book, handle)).join("");
+}
+
+// The genre shelf as the server sends it: All books and the open genre,
+// without counts. The page's script swaps in every genre with its count
+// once /lib/:handle/genres answers; without it, these still work as links.
+function shelf(handle: string, genre: string | null): string {
+  const spine = (label: string, href: string, current: boolean) =>
+    `<li><a class="spine" data-size="3" href="${href}"${current ? ' aria-current="page"' : ""}><span class="spine-name">${esc(label)}</span></a></li>`;
+  return `<nav class="shelf" id="shelf" aria-label="Genres"><ul>
+  ${spine("All books", genreHref(handle, null), !genre)}
+  ${genre ? spine(genreLabel(genre), genreHref(handle, genre), true) : ""}
+</ul></nav>`;
 }
 
 export function renderCatalog(catalog: Catalog, nonce: string): string {
-  const { library, books, nextCursor, handle } = catalog;
+  const { library, books, nextCursor, handle, genre } = catalog;
   const banner = BANNERS[library.banner];
+  const label = genre ? genreLabel(genre) : null;
   const description =
     library.description ?? `Books in ${library.name}, shared with ShelfSnap.`;
 
-  const list = books.length
-    ? `<ul class="grid" id="books">${renderBookItems(books)}</ul>
-<ul class="grid" id="results" hidden></ul>
-<p class="empty" id="no-match" role="status" hidden></p>`
+  const empty = label
+    ? `<div class="shelf-empty">
+  ${icon("book")}
+  <h2>No public books in ${esc(label)} yet</h2>
+  <p>Pick another genre on the shelf, or browse everything that's public.</p>
+  <a class="button ghost" href="${genreHref(handle, null)}">Show all books</a>
+</div>`
     : `<div class="shelf-empty">
   ${icon("book")}
   <h2>No public books here yet</h2>
   <p>Books the owner marks as public show up here. Join the library in ShelfSnap to see everything it holds.</p>
 </div>`;
 
+  const list = books.length
+    ? `<ul class="grid" id="books">${renderBookItems(books, handle)}</ul>
+<ul class="grid" id="results" hidden></ul>
+<p class="empty" id="no-match" role="status" hidden></p>`
+    : empty;
+
+  const moreHref = `/lib/${esc(handle)}?${genre ? `genre=${esc(genre)}&amp;` : ""}after=${esc(nextCursor ?? "")}`;
   const more = nextCursor
-    ? `<div class="more" id="more"><a class="button ghost" href="/lib/${esc(handle)}?after=${esc(nextCursor)}">${icon("more")}More books</a></div>`
+    ? `<div class="more" id="more"><a class="button ghost" href="${moreHref}">${icon("more")}${label ? `More in ${esc(label)}` : "More books"}</a></div>`
     : "";
+
+  const bookCount = `${books.length} book${books.length === 1 ? "" : "s"}${label ? ` in ${esc(label)}` : ""}${nextCursor ? " on this page" : ""}`;
 
   // Join opens the library in the app, where people ask to join. The app is
   // Android only, so the button shows only on Android: an intent link that
@@ -355,20 +437,85 @@ if (/Android/i.test(navigator.userAgent)) {
 </dialog>`
     : "";
 
+  const showShelf = books.length > 0 || genre !== null;
+
+  // The shelf script asks /lib/:handle/genres for the counts and fills the
+  // shelf with every genre that has public books.
   // Typing filters the loaded books at once. A moment after typing stops,
   // the page asks /lib/:handle/search, which searches every public book the
-  // way the app does, and shows those matches instead.
-  const script = books.length
+  // way the app does (within the open genre), and shows those matches instead.
+  const script = showShelf
     ? `<script nonce="${nonce}">
 (() => {
   const handle = ${JSON.stringify(handle)};
+  const genre = ${JSON.stringify(genre)};
+  const genreName = ${JSON.stringify(label)};
+  const hasMore = ${JSON.stringify(nextCursor !== null)};
+  const base = "/lib/" + handle;
+  const count = document.getElementById("count");
+  let pageCount = count ? count.textContent : "";
+  const fmt = (n) => n.toLocaleString("en");
+  const books = (n) => fmt(n) + (n === 1 ? " book" : " books");
+  const inGenre = genreName ? " in " + genreName : "";
+
+  function spine(label, n, href, current, size) {
+    const li = document.createElement("li");
+    const a = document.createElement("a");
+    a.className = "spine";
+    a.href = href;
+    a.dataset.size = size;
+    a.setAttribute("aria-label", label + ", " + books(n));
+    if (current) a.setAttribute("aria-current", "page");
+    const name = document.createElement("span");
+    name.className = "spine-name";
+    name.textContent = label;
+    const num = document.createElement("span");
+    num.className = "spine-count";
+    num.textContent = fmt(n);
+    a.append(name, num);
+    li.append(a);
+    return li;
+  }
+
+  async function loadShelf() {
+    const shelf = document.getElementById("shelf");
+    try {
+      const res = await fetch(base + "/genres", { headers: { Accept: "application/json" } });
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      const data = await res.json();
+      const list = data.genres.slice();
+      if (genre && !list.some((g) => g.name === genre)) list.push({ name: genre, label: genreName, count: 0 });
+      // Three heights, by size against the biggest genre
+      const max = Math.max(1, ...list.map((g) => g.count));
+      const size = (n) => (n / max > 0.6 ? 3 : n / max > 0.25 ? 2 : 1);
+      const ul = document.createElement("ul");
+      ul.append(spine("All books", data.total, base, !genre, 3));
+      for (const g of list) {
+        ul.append(spine(g.label, g.count, base + "?genre=" + encodeURIComponent(g.name), g.name === genre, size(g.count)));
+      }
+      shelf.replaceChildren(ul);
+      // On a phone the shelf scrolls; bring the open genre into view
+      const current = ul.querySelector("[aria-current]").parentElement;
+      ul.scrollLeft = current.offsetLeft - (ul.clientWidth - current.offsetWidth) / 2;
+      // With more pages, the page only knows its own count; show the total
+      if (count && hasMore) {
+        const n = genre ? list.find((g) => g.name === genre).count : data.total;
+        const text = books(n) + inGenre;
+        if (count.textContent === pageCount) count.textContent = text;
+        pageCount = text;
+      }
+    } catch {
+      // The server's shelf (All books and the open genre) still works
+    }
+  }
+  loadShelf();
+
   const input = document.getElementById("search");
   const grid = document.getElementById("books");
+  if (!grid) return;
   const results = document.getElementById("results");
   const more = document.getElementById("more");
-  const count = document.getElementById("count");
   const status = document.getElementById("no-match");
-  const pageCount = count.textContent;
   const items = [...grid.querySelectorAll(".book")];
   let timer = 0;
   let controller = null;
@@ -378,7 +525,17 @@ if (/Android/i.test(navigator.userAgent)) {
   const searchWords = (s) => clean(s).split(/[^\\p{L}\\p{N}]+/u)
     .filter((w) => w.length >= ${SEARCH_TOKEN_MIN}).map((w) => w.slice(0, ${SEARCH_TOKEN_MAX}));
 
-  const say = (text) => { status.textContent = text; status.hidden = !text; };
+  // A status line, with an optional link after it
+  const say = (text, link) => {
+    status.replaceChildren(text);
+    if (link) {
+      const a = document.createElement("a");
+      a.href = link.href;
+      a.textContent = link.text;
+      status.append(" ", a);
+    }
+    status.hidden = !text;
+  };
 
   function showPage() {
     results.hidden = true;
@@ -401,7 +558,8 @@ if (/Android/i.test(navigator.userAgent)) {
   async function searchLibrary(query, value, shown) {
     controller = new AbortController();
     try {
-      const res = await fetch("/lib/" + handle + "/search?q=" + encodeURIComponent(query), {
+      const url = base + "/search?q=" + encodeURIComponent(query) + (genre ? "&genre=" + encodeURIComponent(genre) : "");
+      const res = await fetch(url, {
         signal: controller.signal,
         headers: { Accept: "application/json" },
       });
@@ -414,9 +572,14 @@ if (/Android/i.test(navigator.userAgent)) {
       if (more) more.hidden = true;
       results.hidden = false;
       const n = data.count;
-      count.textContent = n + (data.capped ? " newest matches" : n === 1 ? " match" : " matches");
+      count.textContent = fmt(n) + (data.capped ? " newest matches" : n === 1 ? " match" : " matches") + inGenre;
       if (data.capped) say("Only the newest matches are shown. Add another word to narrow the search.");
-      else say(n ? "" : "No books in this library match your search.");
+      else if (n) say("");
+      else if (genre) {
+        say("No books in " + genreName + " match \\u201c" + value.trim() + "\\u201d.",
+          { href: base + "?q=" + encodeURIComponent(value.trim()), text: "Search all books" });
+      }
+      else say("No books in this library match your search.");
     } catch (err) {
       if (err.name === "AbortError") return;
       count.textContent = shown + " on this page";
@@ -459,6 +622,13 @@ if (/Android/i.test(navigator.userAgent)) {
   dialog.querySelector(".panel-close").addEventListener("click", () => dialog.close());
   // The panel fills the dialog, so a click on the dialog itself is the backdrop
   dialog.addEventListener("click", (e) => { if (e.target === dialog) dialog.close(); });
+
+  // "Search all books" from a genre carries the search over in ?q=
+  const carried = new URLSearchParams(location.search).get("q");
+  if (carried) {
+    input.value = carried.slice(0, ${SEARCH_QUERY_MAX});
+    input.dispatchEvent(new Event("input"));
+  }
 })();
 </script>`
     : "";
@@ -478,10 +648,11 @@ if (/Android/i.test(navigator.userAgent)) {
       ${icon("search")}
       <input id="search" type="search" placeholder="Search by title or author" aria-label="Search all books by title or author" autocomplete="off">
     </label>
-    <span class="count" id="count" aria-live="polite">${books.length} book${books.length === 1 ? "" : "s"}${nextCursor ? " on this page" : ""}</span>
+    <span class="count" id="count" aria-live="polite">${bookCount}</span>
   </div>`
       : ""
   }
+  ${showShelf ? shelf(handle, genre) : ""}
   ${list}
   ${more}
   ${about()}
@@ -491,7 +662,7 @@ ${joinScript}
 ${script}`;
 
   return layout(
-    `${library.name} · ShelfSnap`,
+    label ? `${label} · ${library.name} · ShelfSnap` : `${library.name} · ShelfSnap`,
     description,
     body,
     nonce,

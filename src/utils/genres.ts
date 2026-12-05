@@ -7,6 +7,20 @@ const GENRE_BY_LABEL = new Map(
 
 const GENRE_NAMES = new Set(Object.values(GENRES));
 
+const LABEL_BY_NAME = new Map(
+  Object.entries(GENRES).map(([label, name]) => [name, label]),
+);
+
+/** Whether [value] is one of the app's Genre enum names. */
+export function isGenreName(value: string): boolean {
+  return GENRE_NAMES.has(value);
+}
+
+/** The readable label for an enum name, like "scienceFiction" → "Science Fiction". */
+export function genreLabel(name: string): string {
+  return LABEL_BY_NAME.get(name) ?? name;
+}
+
 /**
  * Keeps only labels from the fixed list, as enum names, deduped and capped.
  * The schema asks for this, but JSON mode doesn't enforce it.

@@ -4,9 +4,16 @@ import {
   BOOK_ID_PATTERN,
   CATALOG_CACHE_SECONDS,
   CATALOG_STALE_SECONDS,
+  GENRE_COUNTS_CACHE_SECONDS,
+  GENRE_COUNTS_STALE_SECONDS,
   HANDLE_PATTERN,
 } from "../constants/catalog.constants";
-import { getCatalog, searchCatalog } from "../services/catalog.service";
+import {
+  getCatalog,
+  getCatalogGenres,
+  searchCatalog,
+} from "../services/catalog.service";
+import { isGenreName } from "../utils/genres";
 import {
   renderBookItems,
   renderCatalog,
@@ -37,27 +44,43 @@ export function setPageHeaders(res: Response, nonce: string, cache: string) {
   });
 }
 
-// Web catalog for a public or unlisted library: GET /lib/:handle?after=<bookId>.
-// No login. Vercel's CDN caches each page, so busy pages stay cheap.
+// The ?genre= value: null when absent, undefined when it isn't one of the
+// app's genres
+function genreQuery(req: Request): string | null | undefined {
+  const value = req.query.genre;
+  if (value === undefined || value === "") return null;
+  return typeof value === "string" && isGenreName(value) ? value : undefined;
+}
+
+// Web catalog for a public or unlisted library:
+// GET /lib/:handle?genre=<enum name>&after=<bookId>. No login. Vercel's CDN
+// caches each page, so busy pages stay cheap.
 export async function getCatalogPage(req: Request, res: Response) {
   const nonce = randomBytes(16).toString("base64");
   const raw = String(req.params.handle ?? "");
   const handle = raw.toLowerCase();
   const after = typeof req.query.after === "string" ? req.query.after : null;
+  const genre = genreQuery(req);
 
-  // Handles are lowercase; send mixed-case links to the one real address
+  // Handles are lowercase; send mixed-case links to the one real address,
+  // keeping the genre, page and search
   if (raw !== handle && HANDLE_PATTERN.test(handle)) {
-    return res.redirect(301, `/lib/${handle}`);
+    const at = req.originalUrl.indexOf("?");
+    return res.redirect(301, `/lib/${handle}${at >= 0 ? req.originalUrl.slice(at) : ""}`);
   }
 
   const shortCache = "public, max-age=0, s-maxage=60";
-  if (!HANDLE_PATTERN.test(handle) || (after && !BOOK_ID_PATTERN.test(after))) {
+  if (
+    !HANDLE_PATTERN.test(handle) ||
+    (after && !BOOK_ID_PATTERN.test(after)) ||
+    genre === undefined
+  ) {
     setPageHeaders(res, nonce, shortCache);
     return res.status(404).send(renderNotFound(nonce));
   }
 
   try {
-    const catalog = await getCatalog(handle, after);
+    const catalog = await getCatalog(handle, after, genre);
     if (!catalog) {
       setPageHeaders(res, nonce, shortCache);
       return res.status(404).send(renderNotFound(nonce));
@@ -79,21 +102,23 @@ export async function getCatalogPage(req: Request, res: Response) {
 }
 
 // Whole-library search for the catalog's search box:
-// GET /lib/:handle/search?q=<words>. Returns the matching books as grid
-// items, built and escaped by the same view as the page. The CDN caches each
-// query, and the page sends the words cleaned up so repeats share a cache entry.
+// GET /lib/:handle/search?q=<words>&genre=<enum name>. Returns the matching
+// books as grid items, built and escaped by the same view as the page. The
+// CDN caches each query, and the page sends the words cleaned up so repeats
+// share a cache entry.
 export async function getCatalogSearch(req: Request, res: Response) {
   const handle = String(req.params.handle ?? "").toLowerCase();
   const query = typeof req.query.q === "string" ? req.query.q : "";
+  const genre = genreQuery(req);
   res.set({ "X-Content-Type-Options": "nosniff", "X-Robots-Tag": "noindex" });
 
-  if (!HANDLE_PATTERN.test(handle)) {
+  if (!HANDLE_PATTERN.test(handle) || genre === undefined) {
     res.set("Cache-Control", "public, max-age=0, s-maxage=60");
     return res.status(404).json({ error: "not_found" });
   }
 
   try {
-    const found = await searchCatalog(handle, query);
+    const found = await searchCatalog(handle, query, genre);
     if (!found) {
       res.set("Cache-Control", "public, max-age=0, s-maxage=60");
       return res.status(404).json({ error: "not_found" });
@@ -104,7 +129,7 @@ export async function getCatalogSearch(req: Request, res: Response) {
       `public, max-age=0, s-maxage=${CATALOG_CACHE_SECONDS}, stale-while-revalidate=${CATALOG_STALE_SECONDS}`,
     );
     res.json({
-      html: renderBookItems(found.books),
+      html: renderBookItems(found.books, handle),
       count: found.books.length,
       capped: found.capped,
     });
@@ -112,5 +137,36 @@ export async function getCatalogSearch(req: Request, res: Response) {
     logger.error({ err, handle }, "catalog search failed");
     res.set("Cache-Control", "no-store");
     res.status(500).json({ error: "search_failed" });
+  }
+}
+
+// Public book counts for the catalog's genre shelf: GET /lib/:handle/genres.
+// The page asks for them after it loads, and the CDN keeps them for hours,
+// so the counting runs a few times a day per library at most.
+export async function getCatalogGenreCounts(req: Request, res: Response) {
+  const handle = String(req.params.handle ?? "").toLowerCase();
+  res.set({ "X-Content-Type-Options": "nosniff", "X-Robots-Tag": "noindex" });
+
+  if (!HANDLE_PATTERN.test(handle)) {
+    res.set("Cache-Control", "public, max-age=0, s-maxage=60");
+    return res.status(404).json({ error: "not_found" });
+  }
+
+  try {
+    const found = await getCatalogGenres(handle);
+    if (!found) {
+      res.set("Cache-Control", "public, max-age=0, s-maxage=60");
+      return res.status(404).json({ error: "not_found" });
+    }
+
+    res.set(
+      "Cache-Control",
+      `public, max-age=0, s-maxage=${GENRE_COUNTS_CACHE_SECONDS}, stale-while-revalidate=${GENRE_COUNTS_STALE_SECONDS}`,
+    );
+    res.json(found);
+  } catch (err) {
+    logger.error({ err, handle }, "catalog genre counts failed");
+    res.set("Cache-Control", "no-store");
+    res.status(500).json({ error: "genres_failed" });
   }
 }

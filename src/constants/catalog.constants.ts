@@ -11,6 +11,11 @@ export const CATALOG_PAGE_SIZE = 48;
 export const CATALOG_CACHE_SECONDS = 300;
 export const CATALOG_STALE_SECONDS = 3600;
 
+// The genre shelf's counts change slowly, so they're kept longer. A refresh
+// costs about one read per genre, from count queries.
+export const GENRE_COUNTS_CACHE_SECONDS = 21600;
+export const GENRE_COUNTS_STALE_SECONDS = 86400;
+
 // The Android app's id and link scheme, for the Join button. The app opens
 // shelfsnap://lib/{handle} on the library's page.
 export const ANDROID_PACKAGE = "com.yashhemnani.shelfsnap";
