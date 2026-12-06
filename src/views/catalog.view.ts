@@ -1,7 +1,5 @@
 import {
-  ANDROID_PACKAGE,
   APK_URL,
-  APP_SCHEME,
   AUTHOR_GITHUB,
   AUTHOR_LINKEDIN,
   AUTHOR_NAME,
@@ -30,7 +28,6 @@ const ICON_PATHS: Record<string, string> = {
   linkedin: `<path fill="currentColor" stroke="none" d="M20.45 20.45h-3.56v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.41v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28ZM5.34 7.43a2.06 2.06 0 1 1 0-4.13 2.06 2.06 0 0 1 0 4.13ZM7.12 20.45H3.56V9h3.56v11.45ZM22.22 0H1.77C.79 0 0 .77 0 1.73v20.54C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.73V1.73C24 .77 23.2 0 22.22 0Z"/>`,
   book: `<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>`,
   download: `<path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/>`,
-  join: `<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6"/><path d="M22 11h-6"/>`,
   search: `<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>`,
   more: `<path d="m6 9 6 6 6-6"/>`,
   close: `<path d="M18 6 6 18"/><path d="m6 6 12 12"/>`,
@@ -77,7 +74,6 @@ a:focus-visible, input:focus-visible { outline: 2px solid var(--primary); outlin
 .hero-text { min-width: 0; }
 .hero h1 { margin: 0; font-size: clamp(28px, 6vw, 44px); line-height: 1.1; letter-spacing: -0.01em; }
 .hero-text p { margin: 8px 0 0; max-width: 60ch; color: rgba(255,255,255,.88); }
-.hero-text .button { margin-top: 16px; background: #fff; color: var(--primary-dark); }
 .bar {
   display: flex; flex-wrap: wrap; gap: 12px; align-items: center;
   justify-content: space-between; padding: 24px 0 8px;
@@ -144,8 +140,6 @@ a:focus-visible, input:focus-visible { outline: 2px solid var(--primary); outlin
   .hero { min-height: 168px; }
   .hero .wrap { padding-bottom: 20px; }
   .hero-text p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-  /* The info card's Download already covers phones */
-  #join { display: none; }
   .layout { display: block; }
   .filters { position: static; max-height: none; overflow: visible; padding: 20px 0 0; }
   .filters.js { display: none; }
@@ -582,7 +576,7 @@ export function renderCatalog(catalog: Catalog, nonce: string): string {
     : `<div class="shelf-empty">
   ${icon("book")}
   <h2>No public books here yet</h2>
-  <p>Books the owner marks as public show up here. Join the library in ShelfSnap to see everything it holds.</p>
+  <p>Books the owner marks as public show up here.</p>
 </div>`;
 
   const list = books.length
@@ -598,18 +592,6 @@ export function renderCatalog(catalog: Catalog, nonce: string): string {
     : "";
 
   const bookCount = `${books.length} book${books.length === 1 ? "" : "s"}${esc(phrase)}${nextCursor ? " on this page" : ""}`;
-
-  // Join opens the library in the app, where people ask to join. The app is
-  // Android only, so the button shows only on Android: an intent link that
-  // opens the installed app, or downloads it when it isn't installed.
-  const androidJoin = `intent://lib/${handle}#Intent;scheme=${APP_SCHEME};package=${ANDROID_PACKAGE};S.browser_fallback_url=${encodeURIComponent(APK_URL)};end`;
-  const joinScript = `<script nonce="${nonce}">
-if (/Android/i.test(navigator.userAgent)) {
-  const join = document.getElementById("join");
-  join.href = ${JSON.stringify(androidJoin)};
-  join.hidden = false;
-}
-</script>`;
 
   // The panel that opens when a book is tapped, filled from the book's
   // <template>; Esc, the close button and a tap outside it close it
@@ -904,7 +886,6 @@ if (/Android/i.test(navigator.userAgent)) {
     <div class="hero-text">
       <h1>${esc(library.name)}</h1>
       ${library.description ? `<p>${esc(library.description)}</p>` : ""}
-      <a class="button" id="join" href="${APK_URL}" hidden>${icon("join")}Join in ShelfSnap</a>
     </div>
     ${about()}
   </div>
@@ -929,7 +910,6 @@ if (/Android/i.test(navigator.userAgent)) {
 </main>
 ${panel}
 ${showShelf ? genreSheet() : ""}
-${joinScript}
 ${script}`;
 
   return layout(

@@ -16,11 +16,6 @@ export const CATALOG_STALE_SECONDS = 3600;
 export const GENRE_COUNTS_CACHE_SECONDS = 21600;
 export const GENRE_COUNTS_STALE_SECONDS = 86400;
 
-// The Android app's id and link scheme, for the Join button. The app opens
-// shelfsnap://lib/{handle} on the library's page.
-export const ANDROID_PACKAGE = "com.yashhemnani.shelfsnap";
-export const APP_SCHEME = "shelfsnap";
-
 // The app's code on GitHub, set in the environment (SOURCE_URL is the APK
 // download). The page leaves the code links out when it's missing or isn't
 // an https link.
