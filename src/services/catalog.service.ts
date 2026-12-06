@@ -70,7 +70,14 @@ function languageName(value: unknown): string | null {
   }
 }
 
-function toBook(id: string, data: DocumentData): CatalogBook {
+// A whole, positive rupee amount, or null
+function rupees(value: unknown): number | null {
+  return typeof value === "number" && Number.isInteger(value) && value > 0 ? value : null;
+}
+
+// [selling] is the library's switch: a price set while selling stays on
+// the book after it's turned off, and must not show then
+function toBook(id: string, data: DocumentData, selling: boolean): CatalogBook {
   const pages = data.pageCount;
   return {
     id,
@@ -89,6 +96,7 @@ function toBook(id: string, data: DocumentData): CatalogBook {
     language: languageName(data.language),
     isbn: str(data.isbn),
     genres: validGenreNames(data.genres),
+    price: selling ? rupees(data.price) : null,
   };
 }
 
@@ -170,7 +178,7 @@ export async function getCatalog(
       unlisted: library.access === "unlisted",
     },
     genres,
-    books: docs.map((doc) => toBook(doc.id, doc.data())),
+    books: docs.map((doc) => toBook(doc.id, doc.data(), library.selling === true)),
     nextCursor: hasMore ? docs[docs.length - 1].id : null,
   };
 }
@@ -208,7 +216,7 @@ export async function searchCatalog(
         !genres.length || validGenreNames(data.genres).some((g) => genres.includes(g));
       return inGenre && words.every((w) => tokens.has(w));
     })
-    .map((doc) => toBook(doc.id, doc.data()));
+    .map((doc) => toBook(doc.id, doc.data(), found.data.selling === true));
 
   return { books, capped: snapshot.docs.length === SEARCH_LIMIT };
 }

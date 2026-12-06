@@ -207,6 +207,7 @@ a:focus-visible, input:focus-visible { outline: 2px solid var(--primary); outlin
 .cover span { padding: 12px; text-align: center; font-weight: 600; color: var(--primary-dark); font-size: 14px; }
 .book .title { margin-top: 8px; font-size: 15px; line-height: 1.3; font-weight: 600; }
 .book .meta { margin-top: 2px; font-size: 13px; color: var(--text-2); }
+.book .price { display: block; margin-top: 4px; font-size: 15px; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
 /* Blank covers while the whole-library search runs, so the page's own books
    don't read as the answer */
 .loading .cover { border-color: transparent; animation: pulse 1s ease-in-out infinite alternate; }
@@ -220,6 +221,7 @@ a:focus-visible, input:focus-visible { outline: 2px solid var(--primary); outlin
   .book .cover span { padding: 6px; font-size: 12px; }
   .book .title { margin-top: 6px; font-size: 13px; }
   .book .meta { font-size: 12px; }
+  .book .price { font-size: 14px; }
 }
 .panel {
   padding: 0; border: 0; border-radius: 20px; color: var(--text); background: var(--bg);
@@ -242,6 +244,7 @@ a:focus-visible, input:focus-visible { outline: 2px solid var(--primary); outlin
 .detail-head h2 { margin: 0; font-size: 24px; line-height: 1.2; letter-spacing: -0.01em; }
 .detail-head .subtitle { margin: 6px 0 0; font-size: 16px; color: var(--text-2); }
 .detail-head .authors { margin: 10px 0 0; font-weight: 600; }
+.detail-head .price { margin: 12px 0 0; font-size: 22px; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
 .genre-links { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 0; padding: 0; list-style: none; }
 .genre-links a {
   display: inline-block; padding: 5px 12px; border: 1px solid var(--border); border-radius: 8px;
@@ -406,6 +409,11 @@ function info(art = false): string {
 </section>`;
 }
 
+// "₹1,200", grouped the Indian way ("₹1,20,000" past a lakh)
+function rupees(amount: number): string {
+  return `₹${amount.toLocaleString("en-IN")}`;
+}
+
 function cover(book: CatalogBook, lazy: boolean): string {
   return book.coverUrl
     ? `<img src="${esc(book.coverUrl)}" alt=""${lazy ? ' loading="lazy"' : ""} referrerpolicy="no-referrer">`
@@ -471,6 +479,7 @@ function bookDetail(book: CatalogBook, handle: string): string {
     <h2 id="panel-title">${esc(book.title)}</h2>
     ${book.subtitle ? `<p class="subtitle">${esc(book.subtitle)}</p>` : ""}
     ${book.authors.length ? `<p class="authors">${esc(book.authors.join(", "))}</p>` : ""}
+    ${book.price !== null ? `<p class="price">${rupees(book.price)}</p>` : ""}
     ${genres}
   </div>
   ${factList || chips || blurb ? `<div class="detail-more">${factList}${chips}${blurb}</div>` : ""}
@@ -487,6 +496,7 @@ function bookItem(book: CatalogBook, handle: string): string {
     <span class="cover">${cover(book, true)}</span>
     <span class="title clamp">${esc(book.title)}</span>
     ${authors ? `<span class="meta clamp">${esc(authors)}${year ? ` · ${esc(year)}` : ""}</span>` : ""}
+    ${book.price !== null ? `<span class="price">${rupees(book.price)}</span>` : ""}
   </button>
   <template>${bookDetail(book, handle)}</template>
 </li>`;

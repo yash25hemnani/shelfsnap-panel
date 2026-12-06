@@ -23,6 +23,9 @@ export interface CatalogBook {
   isbn: string | null;
   // The app's Genre enum names, at most 2
   genres: string[];
+  // Asking price in whole rupees; null unless the library is selling and
+  // the owner set one. The sold price never leaves the app.
+  price: number | null;
 }
 
 export interface Catalog {
