@@ -27,6 +27,12 @@ app.use(
   express.static(path.join(process.cwd(), "public", "site"), { maxAge: "7d" }),
 );
 
+// Browsers and crawlers ask for this even with an icon link; without it the
+// request falls through to the token check and gets a 401
+app.get("/favicon.ico", (_req, res) =>
+  res.sendFile(path.join(process.cwd(), "public", "favicon.ico"), { maxAge: "7d" }),
+);
+
 app.use("/api/admin", adminRoutes);
 // Before booksRoutes: its token check runs for every path it sees
 app.use(catalogRoutes);

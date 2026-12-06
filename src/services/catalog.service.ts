@@ -147,7 +147,8 @@ export async function getCatalog(
 
   if (after) {
     const cursor = await libraryRef.collection("books").doc(after).get();
-    if (cursor.exists) query = query.startAfter(cursor);
+    // startAfter throws on a book with no addedAt; a bad cursor shows page one
+    if (cursor.exists && cursor.get("addedAt") !== undefined) query = query.startAfter(cursor);
   }
 
   const snapshot = await query.get();

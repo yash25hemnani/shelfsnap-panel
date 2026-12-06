@@ -144,6 +144,8 @@ a:focus-visible, input:focus-visible { outline: 2px solid var(--primary); outlin
   .hero { min-height: 168px; }
   .hero .wrap { padding-bottom: 20px; }
   .hero-text p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  /* The info card's Download already covers phones */
+  #join { display: none; }
   .layout { display: block; }
   .filters { position: static; max-height: none; overflow: visible; padding: 20px 0 0; }
   .filters.js { display: none; }
@@ -590,7 +592,7 @@ export function renderCatalog(catalog: Catalog, nonce: string): string {
 <p class="empty" id="no-match" role="status" hidden></p>`
     : empty;
 
-  const moreHref = `/lib/${esc(handle)}?${genres.length ? `${genreParams(genres)}&amp;` : ""}after=${esc(nextCursor ?? "")}`;
+  const moreHref = `/lib/${esc(handle)}?${genres.length ? `${genreParams(genres)}&amp;` : ""}after=${esc(nextCursor ?? "")}#catalog`;
   const more = nextCursor
     ? `<div class="more" id="more"><a class="button ghost" href="${moreHref}">${icon("more")}${genres.length ? `More${esc(phrase)}` : "More books"}</a></div>`
     : "";
